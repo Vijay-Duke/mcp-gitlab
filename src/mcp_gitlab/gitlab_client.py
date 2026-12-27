@@ -112,7 +112,22 @@ class GitLabClient:
         }
 
     @staticmethod
-    def _note_to_dict(note: Any, max_body_length: int) -> Dict[str, Any]:
+    def _discussion_note(note: Any) -> Dict[str, Any]:
+        # The API embeds plain JSON dictionaries inside discussion objects.
+        fields = note if isinstance(note, dict) else getattr(note, "attributes", None) or vars(note)
+        author = fields.get("author") or {}
+        username = author.get("username") if isinstance(author, dict) else getattr(author, "username", None)
+        return {
+            "id": fields.get("id"),
+            "body": (fields.get("body") or "")[:500],
+            "author": {"username": username},
+            "created_at": fields.get("created_at"),
+            "resolved": fields.get("resolved", False),
+            "resolvable": fields.get("resolvable", False),
+        }
+
+    @staticmethod
+    def _note_to_dict(note: Any, max_body_length: Optional[int]) -> Dict[str, Any]:
         body = getattr(note, "body", "")
         truncated = False
         if max_body_length and len(body) > max_body_length:
@@ -379,8 +394,10 @@ class GitLabClient:
             return {"error": f"Failed to get MR changes: {str(e)}"}
     
     @retry_on_error()
-    def get_merge_request_discussions(self, project_id: str, mr_iid: int) -> Dict[str, Any]:
-        """Get all discussions for a merge request.
+    def get_merge_request_discussions(
+        self, project_id: str, mr_iid: int, per_page: Optional[int] = None, page: int = 1
+    ) -> Dict[str, Any]:
+        """Get a page of discussions, or all discussions when no page size is supplied.
         
         Args:
             project_id: The ID or path of the project
@@ -392,7 +409,10 @@ class GitLabClient:
         try:
             project = self.gl.projects.get(project_id)
             mr = project.mergerequests.get(mr_iid)
-            discussions = mr.discussions.list(get_all=True)
+            if per_page is None:
+                discussions = mr.discussions.list(get_all=True)
+            else:
+                discussions = mr.discussions.list(get_all=False, per_page=min(per_page, MAX_PAGE_SIZE), page=page)
             
             return {
                 "mr_iid": mr_iid,
@@ -401,20 +421,7 @@ class GitLabClient:
                     {
                         "id": getattr(d, "id", None),
                         "individual_note": getattr(d, "individual_note", False),
-                        "notes": [
-                            {
-                                "id": getattr(note, "id", None),
-                                "body": getattr(note, "body", "")[:500],
-                                "author": {
-                                    "username": getattr(note.author, "username", None)
-                                        if hasattr(note, "author") else None
-                                },
-                                "created_at": getattr(note, "created_at", None),
-                                "resolved": getattr(note, "resolved", False),
-                                "resolvable": getattr(note, "resolvable", False),
-                            }
-                            for note in getattr(d, "notes", [])
-                        ],
+                        "notes": [self._discussion_note(note) for note in getattr(d, "notes", [])],
                     }
                     for d in discussions
                 ],
@@ -508,40 +515,36 @@ class GitLabClient:
             return {"error": f"Failed to close merge request: {str(e)}"}
     
     @retry_on_error()
-    def merge_merge_request(self, project_id: str, mr_iid: int, 
-                           merge_commit_message: Optional[str] = None,
-                           squash: bool = False,
-                           should_remove_source_branch: bool = False) -> Dict[str, Any]:
-        """Merge a merge request.
-        
-        Args:
-            project_id: The ID or path of the project
-            mr_iid: The IID of the merge request
-            merge_commit_message: Optional custom merge commit message
-            squash: Whether to squash commits
-            should_remove_source_branch: Whether to remove source branch after merge
-            
-        Returns:
-            Dict with merge status
-        """
+    def merge_merge_request(
+        self,
+        project_id: str,
+        mr_iid: int,
+        merge_commit_message: Optional[str] = None,
+        squash: Optional[bool] = None,
+        should_remove_source_branch: Optional[bool] = None,
+        *,
+        merge_when_pipeline_succeeds: bool = False,
+        squash_commit_message: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Submit a merge and report the state returned by GitLab."""
         try:
             project = self.gl.projects.get(project_id)
             mr = project.mergerequests.get(mr_iid)
-            
-            kwargs = {}
-            if merge_commit_message:
-                kwargs["merge_commit_message"] = merge_commit_message
-            if squash:
-                kwargs["squash"] = squash
-            if should_remove_source_branch:
-                kwargs["should_remove_source_branch"] = should_remove_source_branch
-            
-            mr.merge(**kwargs)
+            options: Dict[str, Any] = {
+                "merge_commit_message": merge_commit_message,
+                "squash": squash,
+                "should_remove_source_branch": should_remove_source_branch,
+                "merge_when_pipeline_succeeds": merge_when_pipeline_succeeds,
+                "squash_commit_message": squash_commit_message,
+            }
+            result = mr.merge(**{key: value for key, value in options.items() if value is not None})
+            state = result.get("state") if isinstance(result, dict) else getattr(mr, "state", None)
+            message = "merged successfully" if state == "merged" else "merge requested"
             return {
                 "success": True,
-                "message": f"Merge request !{mr_iid} merged successfully",
+                "message": f"Merge request !{mr_iid} {message}",
                 "mr_iid": mr_iid,
-                "state": "merged"
+                "state": state,
             }
         except gitlab.exceptions.GitlabUpdateError as e:
             return {"error": f"Failed to merge request: {str(e)}"}
@@ -779,7 +782,7 @@ class GitLabClient:
         ]
 
     @retry_on_error()
-    def get_tags(self, project_id: str) -> List[Dict[str, Any]]:
+    def get_tags(self, project_id: str, order_by: str = "updated", sort: str = "desc") -> List[Dict[str, Any]]:
         """Get list of repository tags.
         
         Args:
@@ -790,7 +793,7 @@ class GitLabClient:
         """
         try:
             project = self.gl.projects.get(project_id)
-            tags = project.tags.list(get_all=False, per_page=50)
+            tags = project.tags.list(get_all=False, per_page=50, order_by=order_by, sort=sort)
             
             return [
                 {
@@ -816,7 +819,10 @@ class GitLabClient:
             return [{"error": f"Failed to get tags: {str(e)}"}]
     
     @retry_on_error()
-    def list_releases(self, project_id: str) -> List[Dict[str, Any]]:
+    def list_releases(
+        self, project_id: str, order_by: str = "released_at", sort: str = "desc",
+        per_page: int = 20, page: int = 1,
+    ) -> List[Dict[str, Any]]:
         """Get list of project releases.
         
         Args:
@@ -827,7 +833,9 @@ class GitLabClient:
         """
         try:
             project = self.gl.projects.get(project_id)
-            releases = project.releases.list(get_all=False, per_page=20)
+            releases = project.releases.list(
+                get_all=False, per_page=min(per_page, MAX_PAGE_SIZE), page=page, order_by=order_by, sort=sort
+            )
             
             return [
                 {
@@ -1924,7 +1932,7 @@ class GitLabClient:
             return {"error": f"Unexpected error previewing commit: {str(e)}"}
 
     @retry_on_error()
-    def summarize_pipeline(self, project_id: str, pipeline_id: int) -> Dict[str, Any]:
+    def summarize_pipeline(self, project_id: str, pipeline_id: int, max_length: int = 500) -> Dict[str, Any]:
         """Generate an AI-friendly summary of a pipeline.
         
         Args:
@@ -1953,12 +1961,12 @@ class GitLabClient:
                         "duration": getattr(job, "duration", None),
                         "web_url": getattr(job, "web_url", None),
                     }
-                    for job in pipeline_jobs[:20]  # Limit to first 20 jobs
+                    for job in pipeline_jobs
                 ]
             except Exception:
                 jobs = []
             
-            # Calculate pipeline stats
+            # Count every job before limiting the detailed response.
             total_jobs = len(jobs)
             passed_jobs = len([j for j in jobs if j.get("status") == "success"])
             failed_jobs = len([j for j in jobs if j.get("status") == "failed"])
@@ -1975,6 +1983,10 @@ class GitLabClient:
                 "finished_at": getattr(pipeline, "finished_at", None),
                 "duration": getattr(pipeline, "duration", None),
                 "web_url": getattr(pipeline, "web_url", None),
+                "summary": (
+                    f"Pipeline {pipeline_id}: {total_jobs} jobs, {passed_jobs} passed, "
+                    f"{failed_jobs} failed, {running_jobs} running or pending."
+                )[:max(0, max_length)],
                 "jobs_summary": {
                     "total": total_jobs,
                     "passed": passed_jobs,
@@ -1982,7 +1994,7 @@ class GitLabClient:
                     "running": running_jobs,
                 },
                 "stages": list(set(j.get("stage") for j in jobs if j.get("stage"))),
-                "jobs": jobs,
+                "jobs": jobs[:20],
                 "user": {
                     "username": getattr(pipeline.user, "username", None) if hasattr(pipeline, "user") else None,
                     "name": getattr(pipeline.user, "name", None) if hasattr(pipeline, "user") else None,
