@@ -37,11 +37,15 @@ By participating in this project, you agree to abide by our [Code of Conduct](CO
 
 3. **Set Up Development Environment**
    ```bash
-   python -m venv venv
+   python3.13 -m venv venv
    source venv/bin/activate  # On Windows: venv\Scripts\activate
-   pip install -e ".[dev,test]"
+   pip install -e ".[dev,test,docs]"
    pre-commit install
    ```
+
+   The runtime and tests support Python 3.10+. Pre-commit requires Python 3.11+
+   and Sphinx requires Python 3.13+. To check the documentation locally, run
+   `sphinx-build -W -b html docs build/docs` from the repository root.
 
 4. **Make Your Changes**
    - Follow the existing code style

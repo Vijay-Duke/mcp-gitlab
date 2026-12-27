@@ -54,8 +54,7 @@ uv sync
 uv run mcp-gitlab
 
 # Or install in development mode with test dependencies
-uv sync --all-extras
-uv run pytest  # to run tests
+uv run --locked --extra test python -m pytest
 ```
 
 ## Configuration
@@ -596,6 +595,11 @@ result = await session.call_tool("gitlab_batch_operations", {
 
 ## Development
 
+The server and test suite support Python 3.10 and later. Use Python 3.11 or
+later for the pre-commit hooks and Python 3.13 or later to build the docs.
+The optional tools use newer interpreters so their dependencies can receive
+security updates.
+
 ### Quick Start
 
 ```bash
@@ -636,13 +640,13 @@ This project uses GitHub Actions for continuous integration and deployment:
 
 ```bash
 # Run all tests
-uv run pytest tests/ -v
+uv run --locked --extra test python -m pytest tests/ -v
 
 # Run with coverage
-uv run pytest tests/ --cov=mcp_gitlab
+uv run --locked --extra test python -m pytest tests/ --cov=mcp_gitlab
 
 # Run specific test file
-uv run pytest tests/test_gitlab_client.py -v
+uv run --locked --extra test python -m pytest tests/test_gitlab_client.py -v
 ```
 
 ### Code Style

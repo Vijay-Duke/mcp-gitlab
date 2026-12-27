@@ -1,4 +1,4 @@
-.PHONY: help install install-dev test test-cov lint format clean build docker-build docker-run
+.PHONY: help install install-dev test test-cov lint format clean build docker-build docker-run docs
 
 # Variables
 PYTHON := python3
@@ -97,7 +97,7 @@ ci-local: ## Run CI checks locally
 	@echo "$(GREEN)All checks passed!$(NC)"
 
 docs: ## Generate documentation
-	@echo "$(YELLOW)Documentation generation not yet configured$(NC)"
+	$(UV) run --isolated --locked --python ">=3.13" --extra docs sphinx-build -W -b html docs build/docs
 
 version: ## Show current version
 	@grep "^version" pyproject.toml | cut -d'"' -f2
