@@ -89,3 +89,5 @@ pip-delete-this-directory.txt
 .claude-flow/
 .swarm/
 .claude/
+
+.tgrep/

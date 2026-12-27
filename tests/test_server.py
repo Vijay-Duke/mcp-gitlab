@@ -33,7 +33,7 @@ class TestServerCore:
         assert len(tools) > 0
         assert all(hasattr(tool, 'name') for tool in tools)
         assert all(hasattr(tool, 'description') for tool in tools)
-        assert all(hasattr(tool, 'inputSchema') for tool in tools)
+        assert all(hasattr(tool, 'input_schema') for tool in tools)
     
     @pytest.mark.asyncio
     @pytest.mark.unit
@@ -153,3 +153,23 @@ class TestServerCore:
             response = json.loads(result[0].text)
             # Should be truncated
             assert "_truncated" in response or len(result[0].text) < 30000
+
+
+@pytest.mark.asyncio
+async def test_sdk_dispatch_validates_before_contacting_gitlab():
+    from mcp_gitlab.server import _call_tool
+
+    with patch("mcp_gitlab.server.get_gitlab_client") as get_client:
+        for args in ({"per_page": 0}, {"owned": "yes"}):
+            params = types.CallToolRequestParams(name=TOOL_LIST_PROJECTS, arguments=args)
+            result = await _call_tool(None, params)
+            assert result.is_error
+        get_client.assert_not_called()
+
+        handler = Mock(return_value={"projects": []})
+        with patch.dict(TOOL_HANDLERS, {TOOL_LIST_PROJECTS: handler}):
+            params = types.CallToolRequestParams(name=TOOL_LIST_PROJECTS)
+            result = await _call_tool(None, params)
+            assert not result.is_error
+            assert json.loads(result.content[0].text) == {"projects": []}
+            handler.assert_called_once_with(get_client.return_value, {})

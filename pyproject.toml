@@ -32,10 +32,11 @@ classifiers = [
     "Topic :: System :: Software Distribution",
 ]
 dependencies = [
-    "mcp>=0.1.0",
+    "mcp>=2.3.0,<3",
+    "jsonschema>=4.25.1",
     "python-gitlab>=8.2.0",
     "pydantic>=2.13.5",
-    "python-dotenv>=1.0.0",
+    "python-dotenv>=1.2.3",
     "python-json-logger>=4.1.0",
     "tomli>=2.0.0; python_version<'3.11'",
 ]
@@ -51,29 +52,33 @@ Changelog = "https://github.com/Vijay-Duke/mcp-gitlab/blob/main/CHANGELOG.md"
 test = [
     "pytest>=9.1.1",
     "pytest-asyncio>=0.21.0",
-    "pytest-cov>=4.0.0",
+    "pytest-cov>=7.1.0",
     "pytest-mock>=3.15.1",
 ]
 dev = [
     "ruff>=0.15.10",
-    "black>=23.0.0",
+    "black>=26.10.1",
     "mypy>=1.0.0",
     "isort>=8.0.1",
-    "pre-commit>=3.0.0",
+    "pre-commit>=4.7.0; python_version >= '3.11'",
 ]
 docs = [
-    "sphinx>=7.0.0",
-    "sphinx-rtd-theme>=2.0.0",
-    "sphinx-autodoc-typehints>=2.0.0",
-    "sphinx-copybutton>=0.5.2",
-    "myst-parser>=2.0.0",
-    "sphinxcontrib-mermaid>=2.1.1",
-    "sphinx-tabs>=3.0.0",
+    "docutils>=0.23.1; python_version >= '3.13'",
+    "sphinx>=9.2.0; python_version >= '3.13'",
+    "sphinx-rtd-theme>=2.0.0; python_version >= '3.13'",
+    "sphinx-autodoc-typehints>=2.0.0; python_version >= '3.13'",
+    "sphinx-copybutton>=0.5.2; python_version >= '3.13'",
+    "myst-parser>=2.0.0; python_version >= '3.13'",
+    "sphinxcontrib-mermaid>=2.1.1; python_version >= '3.13'",
+    "sphinx-tabs>=3.0.0; python_version >= '3.13'",
 ]
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mcp_gitlab"]
 
 [project.scripts]
 mcp-gitlab = "mcp_gitlab.__main__:main"

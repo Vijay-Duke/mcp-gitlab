@@ -1,11 +1,13 @@
-import os
+from __future__ import annotations
+
 import json
 import logging
-from typing import Any, List, Optional
+import os
+from importlib.metadata import version
+from typing import List
 
 try:
-    from mcp.server import Server, NotificationOptions
-    from mcp.server.models import InitializationOptions
+    from mcp.server import Server
     import mcp.server.stdio
     import mcp.types as types
 except ImportError as e:
@@ -13,9 +15,9 @@ except ImportError as e:
     print(f"Error importing MCP: {e}", file=sys.stderr)
     raise ImportError(f"Failed to import MCP SDK. Make sure 'mcp' is installed: {e}")
 
-from pydantic import AnyUrl
-from dotenv import load_dotenv
 import gitlab.exceptions
+from dotenv import load_dotenv
+from jsonschema import Draft202012Validator
 
 try:
     from .gitlab_client import GitLabClient, GitLabConfig
@@ -142,7 +144,6 @@ else:
 
 logger = logging.getLogger(__name__)
 
-server = Server("mcp-gitlab")
 client_manager = GitLabClientManager()
 
 
@@ -156,10 +157,7 @@ def get_gitlab_client() -> GitLabClient:
     return client_manager.get_client(config)
 
 
-
-
-@server.list_tools()
-async def handle_list_tools() -> List[types.Tool]:
+def _build_tools() -> List[types.Tool]:
     """List all available GitLab tools"""
     return [
         # Project Management
@@ -1239,7 +1237,13 @@ async def handle_list_tools() -> List[types.Tool]:
     ]
 
 
-@server.call_tool()
+_TOOLS = {tool.name: tool for tool in _build_tools()}
+
+
+async def handle_list_tools() -> List[types.Tool]:
+    return list(_TOOLS.values())
+
+
 async def handle_call_tool(
     name: str, arguments: dict | None
 ) -> List[types.TextContent | types.ImageContent | types.EmbeddedResource]:
@@ -1293,6 +1297,30 @@ async def handle_call_tool(
         return [types.TextContent(type="text", text=json.dumps(error_response, indent=2))]
 
 
+async def _list_tools(_context, _params) -> types.ListToolsResult:
+    return types.ListToolsResult(tools=await handle_list_tools())
+
+
+async def _call_tool(_context, params: types.CallToolRequestParams) -> types.CallToolResult:
+    # The SDK 2 low-level server delegates input validation to its callbacks.
+    tool = _TOOLS.get(params.name)
+    arguments = params.arguments or {}
+    if tool is None or not Draft202012Validator(tool.input_schema).is_valid(arguments):
+        return types.CallToolResult(
+            isError=True,
+            content=[types.TextContent(type="text", text=ERROR_INVALID_INPUT)],
+        )
+    return types.CallToolResult(content=await handle_call_tool(params.name, arguments))
+
+
+server = Server(
+    "mcp-gitlab",
+    version=version("mcp-gitlab"),
+    on_list_tools=_list_tools,
+    on_call_tool=_call_tool,
+)
+
+
 async def main():
     """Run the robust MCP GitLab server"""
     try:
@@ -1306,14 +1334,7 @@ async def main():
             await server.run(
                 read_stream,
                 write_stream,
-                InitializationOptions(
-                    server_name="mcp-gitlab-robust",
-                    server_version="2.0.0",
-                    capabilities=server.get_capabilities(
-                        notification_options=NotificationOptions(),
-                        experimental_capabilities={},
-                    ),
-                ),
+                server.create_initialization_options(),
             )
     except Exception as e:
         logger.error(f"Server error: {e}")
