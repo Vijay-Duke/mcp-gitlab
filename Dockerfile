@@ -1,63 +1,36 @@
-# Multi-stage build for MCP GitLab Server
-FROM python:3.14-slim as builder
+FROM python:3.14-slim AS base
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    git \
-    curl \
-    build-essential \
-    && rm -rf /var/lib/apt/lists/*
-
-# Install uv for faster dependency management
-RUN curl -LsSf https://astral.sh/uv/install.sh | sh
-ENV PATH="/root/.cargo/bin:${PATH}"
-
-# Set working directory
+FROM base AS builder
 WORKDIR /app
+RUN pip install --no-cache-dir uv==0.12.13
+ENV UV_PYTHON_DOWNLOADS=never
 
-# Copy dependency files
+# Cache runtime dependencies independently of source edits.
 COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-cache --no-dev --no-install-project
 
-# Install dependencies
-RUN uv pip install --system --no-cache -e .
+COPY README.md LICENSE AUTHORS.md ./
+COPY src/ ./src/
+RUN uv sync --locked --no-cache --no-dev --no-editable \
+    && .venv/bin/python -I -c "from mcp_gitlab.__main__ import main"
 
-# Production stage
-FROM python:3.14-slim
+FROM base AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd -m -u 1000 mcpuser
 
-# Install runtime dependencies
-RUN apt-get update && apt-get install -y \
-    git \
-    && rm -rf /var/lib/apt/lists/*
-
-# Create non-root user
-RUN useradd -m -u 1000 mcpuser
-
-# Set working directory
 WORKDIR /app
-
-# Copy installed packages from builder
-COPY --from=builder /usr/local/lib/python3.10/site-packages /usr/local/lib/python3.10/site-packages
-COPY --from=builder /usr/local/bin /usr/local/bin
-
-# Copy application code
-COPY --chown=mcpuser:mcpuser . .
-
-# Install the package
-RUN pip install --no-deps -e .
-
-# Switch to non-root user
+COPY --from=builder /app/.venv /app/.venv
+ENV PATH="/app/.venv/bin:${PATH}" \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    GITLAB_URL=https://gitlab.com \
+    LOG_LEVEL=INFO
 USER mcpuser
 
-# Environment variables
-ENV PYTHONUNBUFFERED=1
-ENV GITLAB_URL=https://gitlab.com
-ENV LOG_LEVEL=INFO
-
-# Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD python -c "import mcp_gitlab; print('healthy')" || exit 1
+    CMD python -I -c "from mcp_gitlab.__main__ import main" || exit 1
 
-# Default command
 CMD ["python", "-m", "mcp_gitlab"]
 
 # Labels
