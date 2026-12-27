@@ -4,7 +4,7 @@ Utility functions for MCP GitLab server
 import time
 import logging
 from functools import lru_cache, wraps
-from typing import Dict, Any, Callable, Optional
+from typing import TYPE_CHECKING, Dict, Any, Callable, Optional
 import gitlab.exceptions
 
 from .constants import (
@@ -18,6 +18,9 @@ from .constants import (
     RETRY_BACKOFF_FACTOR,
     MAX_RETRY_DELAY
 )
+
+if TYPE_CHECKING:
+    from .gitlab_client import GitLabClient, GitLabConfig
 
 logger = logging.getLogger(__name__)
 
@@ -292,7 +295,7 @@ class GitLabClientManager:
     Ensures only one client is created and reused across tool calls.
     """
     _instance: Optional['GitLabClientManager'] = None
-    _client: Optional[Any] = None
+    _client: Optional["GitLabClient"] = None
     _config_key: Optional[tuple] = None
     
     def __new__(cls):

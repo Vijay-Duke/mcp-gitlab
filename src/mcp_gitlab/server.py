@@ -19,104 +19,41 @@ import gitlab.exceptions
 from dotenv import load_dotenv
 from jsonschema import Draft202012Validator
 
-try:
-    from .gitlab_client import GitLabClient, GitLabConfig
-    from .git_detector import GitDetector
-    from .utils import GitLabClientManager, sanitize_error, truncate_response
-    from .constants import (
-        DEFAULT_GITLAB_URL, DEFAULT_PAGE_SIZE, SMALL_PAGE_SIZE, MAX_PAGE_SIZE,
-        DEFAULT_MAX_BODY_LENGTH, MAX_RESPONSE_SIZE, LOG_LEVEL, LOG_FORMAT,
-        JSON_LOGGING, ERROR_NO_TOKEN, ERROR_AUTH_FAILED, ERROR_NOT_FOUND,
-        ERROR_RATE_LIMIT, ERROR_GENERIC, ERROR_NO_PROJECT, ERROR_INVALID_INPUT,
-        TOOL_LIST_PROJECTS, TOOL_GET_PROJECT, TOOL_GET_CURRENT_PROJECT,
-        TOOL_LIST_ISSUES, TOOL_LIST_MRS, TOOL_GET_MR_NOTES,
-        TOOL_LIST_BRANCHES, TOOL_LIST_PIPELINES,
-        TOOL_LIST_COMMITS, TOOL_LIST_REPOSITORY_TREE, TOOL_LIST_TAGS,
-        TOOL_LIST_USER_EVENTS, TOOL_LIST_PROJECT_MEMBERS, TOOL_LIST_PROJECT_HOOKS,
-        TOOL_LIST_RELEASES, TOOL_GET_CURRENT_USER, TOOL_GET_USER,
-        TOOL_LIST_GROUPS, TOOL_GET_GROUP, TOOL_LIST_GROUP_PROJECTS,
-        TOOL_LIST_SNIPPETS, TOOL_GET_SNIPPET, TOOL_CREATE_SNIPPET,
-        TOOL_UPDATE_SNIPPET, TOOL_LIST_PIPELINE_JOBS, TOOL_DOWNLOAD_JOB_ARTIFACT, TOOL_LIST_PROJECT_JOBS,
-        TOOL_SEARCH_USER, TOOL_GET_USER_DETAILS, TOOL_GET_MY_PROFILE,
-        TOOL_GET_USER_CONTRIBUTIONS_SUMMARY, TOOL_GET_USER_ACTIVITY_FEED,
-        TOOL_GET_USER_OPEN_MRS, TOOL_GET_USER_REVIEW_REQUESTS, TOOL_GET_USER_OPEN_ISSUES,
-        TOOL_GET_USER_REPORTED_ISSUES, TOOL_GET_USER_RESOLVED_ISSUES,
-        TOOL_GET_USER_COMMITS, TOOL_GET_USER_MERGE_COMMITS,
-        TOOL_GET_USER_CODE_CHANGES_SUMMARY, TOOL_GET_USER_SNIPPETS,
-        TOOL_GET_USER_ISSUE_COMMENTS, TOOL_GET_USER_MR_COMMENTS,
-        TOOL_GET_USER_DISCUSSION_THREADS, TOOL_GET_USER_RESOLVED_THREADS
-    )
-    from .tool_handlers import TOOL_HANDLERS, get_project_id_or_detect
-    from . import tool_descriptions as desc
-except ImportError as e:
-    # Fallback imports for development/testing when package is not installed
+# Keep direct script execution working without swallowing dependency import errors.
+if not __package__:
     import sys
-    import os
     from pathlib import Path
-    
-    # Add the parent directory to sys.path to allow imports
-    src_path = Path(__file__).resolve().parent.parent
-    sys.path.insert(0, str(src_path))
-    
-    try:
-        from mcp_gitlab.gitlab_client import GitLabClient, GitLabConfig
-        from mcp_gitlab.git_detector import GitDetector
-        from mcp_gitlab.utils import GitLabClientManager, sanitize_error, truncate_response
-        from mcp_gitlab.constants import (
-            DEFAULT_GITLAB_URL, DEFAULT_PAGE_SIZE, SMALL_PAGE_SIZE, MAX_PAGE_SIZE,
-            DEFAULT_MAX_BODY_LENGTH, MAX_RESPONSE_SIZE, LOG_LEVEL, LOG_FORMAT,
-            JSON_LOGGING, ERROR_NO_TOKEN, ERROR_AUTH_FAILED, ERROR_NOT_FOUND,
-            ERROR_RATE_LIMIT, ERROR_GENERIC, ERROR_NO_PROJECT, ERROR_INVALID_INPUT,
-            TOOL_LIST_PROJECTS, TOOL_GET_PROJECT, TOOL_GET_CURRENT_PROJECT,
-            TOOL_LIST_ISSUES, TOOL_LIST_MRS, TOOL_GET_MR_NOTES,
-            TOOL_LIST_BRANCHES, TOOL_LIST_PIPELINES,
-            TOOL_LIST_COMMITS, TOOL_LIST_REPOSITORY_TREE, TOOL_LIST_TAGS,
-            TOOL_LIST_USER_EVENTS, TOOL_LIST_PROJECT_MEMBERS, TOOL_LIST_PROJECT_HOOKS,
-            TOOL_LIST_RELEASES, TOOL_GET_CURRENT_USER, TOOL_GET_USER,
-            TOOL_LIST_GROUPS, TOOL_GET_GROUP, TOOL_LIST_GROUP_PROJECTS,
-            TOOL_LIST_SNIPPETS, TOOL_GET_SNIPPET, TOOL_CREATE_SNIPPET,
-            TOOL_UPDATE_SNIPPET, TOOL_LIST_PIPELINE_JOBS, TOOL_DOWNLOAD_JOB_ARTIFACT, TOOL_LIST_PROJECT_JOBS,
-            TOOL_SEARCH_USER, TOOL_GET_USER_DETAILS, TOOL_GET_MY_PROFILE,
-            TOOL_GET_USER_CONTRIBUTIONS_SUMMARY, TOOL_GET_USER_ACTIVITY_FEED,
-            TOOL_GET_USER_OPEN_MRS, TOOL_GET_USER_REVIEW_REQUESTS, TOOL_GET_USER_OPEN_ISSUES,
-            TOOL_GET_USER_REPORTED_ISSUES, TOOL_GET_USER_RESOLVED_ISSUES,
-            TOOL_GET_USER_COMMITS, TOOL_GET_USER_MERGE_COMMITS,
-            TOOL_GET_USER_CODE_CHANGES_SUMMARY, TOOL_GET_USER_SNIPPETS,
-            TOOL_GET_USER_ISSUE_COMMENTS, TOOL_GET_USER_MR_COMMENTS,
-            TOOL_GET_USER_DISCUSSION_THREADS, TOOL_GET_USER_RESOLVED_THREADS
-        )
-        from mcp_gitlab.tool_handlers import TOOL_HANDLERS, get_project_id_or_detect
-        import mcp_gitlab.tool_descriptions as desc
-    except ImportError:
-        # If mcp_gitlab package doesn't exist, try direct imports
-        from gitlab_client import GitLabClient, GitLabConfig
-        from git_detector import GitDetector
-        from utils import GitLabClientManager, sanitize_error, truncate_response
-        from constants import (
-            DEFAULT_GITLAB_URL, DEFAULT_PAGE_SIZE, SMALL_PAGE_SIZE, MAX_PAGE_SIZE,
-            DEFAULT_MAX_BODY_LENGTH, MAX_RESPONSE_SIZE, LOG_LEVEL, LOG_FORMAT,
-            JSON_LOGGING, ERROR_NO_TOKEN, ERROR_AUTH_FAILED, ERROR_NOT_FOUND,
-            ERROR_RATE_LIMIT, ERROR_GENERIC, ERROR_NO_PROJECT, ERROR_INVALID_INPUT,
-            TOOL_LIST_PROJECTS, TOOL_GET_PROJECT, TOOL_GET_CURRENT_PROJECT,
-            TOOL_LIST_ISSUES, TOOL_LIST_MRS, TOOL_GET_MR_NOTES,
-            TOOL_LIST_BRANCHES, TOOL_LIST_PIPELINES,
-            TOOL_LIST_COMMITS, TOOL_LIST_REPOSITORY_TREE, TOOL_LIST_TAGS,
-            TOOL_LIST_USER_EVENTS, TOOL_LIST_PROJECT_MEMBERS, TOOL_LIST_PROJECT_HOOKS,
-            TOOL_LIST_RELEASES, TOOL_GET_CURRENT_USER, TOOL_GET_USER,
-            TOOL_LIST_GROUPS, TOOL_GET_GROUP, TOOL_LIST_GROUP_PROJECTS,
-            TOOL_LIST_SNIPPETS, TOOL_GET_SNIPPET, TOOL_CREATE_SNIPPET,
-            TOOL_UPDATE_SNIPPET, TOOL_LIST_PIPELINE_JOBS, TOOL_DOWNLOAD_JOB_ARTIFACT, TOOL_LIST_PROJECT_JOBS,
-            TOOL_SEARCH_USER, TOOL_GET_USER_DETAILS, TOOL_GET_MY_PROFILE,
-            TOOL_GET_USER_CONTRIBUTIONS_SUMMARY, TOOL_GET_USER_ACTIVITY_FEED,
-            TOOL_GET_USER_OPEN_MRS, TOOL_GET_USER_REVIEW_REQUESTS, TOOL_GET_USER_OPEN_ISSUES,
-            TOOL_GET_USER_REPORTED_ISSUES, TOOL_GET_USER_RESOLVED_ISSUES,
-            TOOL_GET_USER_COMMITS, TOOL_GET_USER_MERGE_COMMITS,
-            TOOL_GET_USER_CODE_CHANGES_SUMMARY, TOOL_GET_USER_SNIPPETS,
-            TOOL_GET_USER_ISSUE_COMMENTS, TOOL_GET_USER_MR_COMMENTS,
-            TOOL_GET_USER_DISCUSSION_THREADS, TOOL_GET_USER_RESOLVED_THREADS
-        )
-        from tool_handlers import TOOL_HANDLERS, get_project_id_or_detect
-        import tool_descriptions as desc
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from mcp_gitlab.gitlab_client import GitLabClient, GitLabConfig
+from mcp_gitlab.git_detector import GitDetector
+from mcp_gitlab.utils import GitLabClientManager, sanitize_error, truncate_response
+from mcp_gitlab.constants import (
+    DEFAULT_GITLAB_URL, DEFAULT_PAGE_SIZE, SMALL_PAGE_SIZE, MAX_PAGE_SIZE,
+    DEFAULT_MAX_BODY_LENGTH, MAX_RESPONSE_SIZE, LOG_LEVEL, LOG_FORMAT,
+    JSON_LOGGING, ERROR_NO_TOKEN, ERROR_AUTH_FAILED, ERROR_NOT_FOUND,
+    ERROR_RATE_LIMIT, ERROR_GENERIC, ERROR_NO_PROJECT, ERROR_INVALID_INPUT,
+    TOOL_LIST_PROJECTS, TOOL_GET_PROJECT, TOOL_GET_CURRENT_PROJECT,
+    TOOL_LIST_ISSUES, TOOL_LIST_MRS, TOOL_GET_MR_NOTES,
+    TOOL_LIST_BRANCHES, TOOL_LIST_PIPELINES,
+    TOOL_LIST_COMMITS, TOOL_LIST_REPOSITORY_TREE, TOOL_LIST_TAGS,
+    TOOL_LIST_USER_EVENTS, TOOL_LIST_PROJECT_MEMBERS, TOOL_LIST_PROJECT_HOOKS,
+    TOOL_LIST_RELEASES, TOOL_GET_CURRENT_USER, TOOL_GET_USER,
+    TOOL_LIST_GROUPS, TOOL_GET_GROUP, TOOL_LIST_GROUP_PROJECTS,
+    TOOL_LIST_SNIPPETS, TOOL_GET_SNIPPET, TOOL_CREATE_SNIPPET,
+    TOOL_UPDATE_SNIPPET, TOOL_LIST_PIPELINE_JOBS, TOOL_DOWNLOAD_JOB_ARTIFACT, TOOL_LIST_PROJECT_JOBS,
+    TOOL_SEARCH_USER, TOOL_GET_USER_DETAILS, TOOL_GET_MY_PROFILE,
+    TOOL_GET_USER_CONTRIBUTIONS_SUMMARY, TOOL_GET_USER_ACTIVITY_FEED,
+    TOOL_GET_USER_OPEN_MRS, TOOL_GET_USER_REVIEW_REQUESTS, TOOL_GET_USER_OPEN_ISSUES,
+    TOOL_GET_USER_REPORTED_ISSUES, TOOL_GET_USER_RESOLVED_ISSUES,
+    TOOL_GET_USER_COMMITS, TOOL_GET_USER_MERGE_COMMITS,
+    TOOL_GET_USER_CODE_CHANGES_SUMMARY, TOOL_GET_USER_SNIPPETS,
+    TOOL_GET_USER_ISSUE_COMMENTS, TOOL_GET_USER_MR_COMMENTS,
+    TOOL_GET_USER_DISCUSSION_THREADS, TOOL_GET_USER_RESOLVED_THREADS
+)
+from mcp_gitlab.tool_handlers import TOOL_HANDLERS, get_project_id_or_detect
+import mcp_gitlab.tool_descriptions as desc
 
 load_dotenv()
 
@@ -164,7 +101,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_LIST_PROJECTS,
             description=desc.DESC_LIST_PROJECTS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "owned": {"type": "boolean", "description": desc.DESC_OWNED_PROJECTS, "default": False},
@@ -177,7 +114,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_PROJECT,
             description=desc.DESC_GET_PROJECT,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID_REQUIRED}
@@ -188,7 +125,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_CURRENT_PROJECT,
             description=desc.DESC_GET_CURRENT_PROJECT,
-            inputSchema={
+            input_schema={
                 "type": "object", 
                 "properties": {
                     "path": {"type": "string", "description": desc.DESC_GIT_PATH}
@@ -200,7 +137,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_CURRENT_USER,
             description=desc.DESC_GET_CURRENT_USER,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {}
             }
@@ -208,7 +145,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_USER,
             description=desc.DESC_GET_USER,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "user_id": {"type": "integer", "description": desc.DESC_USER_ID},
@@ -221,7 +158,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_LIST_GROUPS,
             description=desc.DESC_LIST_GROUPS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "search": {"type": "string", "description": desc.DESC_SEARCH_TERM + " for groups"},
@@ -234,7 +171,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_GROUP,
             description=desc.DESC_GET_GROUP,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "group_id": {"type": "string", "description": desc.DESC_GROUP_ID},
@@ -246,7 +183,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_LIST_GROUP_PROJECTS,
             description=desc.DESC_LIST_GROUP_PROJECTS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "group_id": {"type": "string", "description": desc.DESC_GROUP_ID},
@@ -263,7 +200,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_LIST_ISSUES,
             description=desc.DESC_LIST_ISSUES,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -276,7 +213,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_get_issue",
             description=desc.DESC_GET_ISSUE,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -290,7 +227,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_LIST_MRS,
             description=desc.DESC_LIST_MRS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -303,7 +240,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_get_merge_request",
             description=desc.DESC_GET_MR,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -315,7 +252,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_MR_NOTES,
             description=desc.DESC_GET_MR_NOTES,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -334,7 +271,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_get_file_content",
             description=desc.DESC_GET_FILE_CONTENT,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -347,7 +284,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_LIST_REPOSITORY_TREE,
             description=desc.DESC_LIST_TREE,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -362,7 +299,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_LIST_SNIPPETS,
             description=desc.DESC_LIST_SNIPPETS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -374,7 +311,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_SNIPPET,
             description=desc.DESC_GET_SNIPPET,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -386,7 +323,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_CREATE_SNIPPET,
             description=desc.DESC_CREATE_SNIPPET,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -402,7 +339,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_UPDATE_SNIPPET,
             description=desc.DESC_UPDATE_SNIPPET,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -421,7 +358,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_LIST_COMMITS,
             description=desc.DESC_LIST_COMMITS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -437,7 +374,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_get_commit",
             description=desc.DESC_GET_COMMIT,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -450,7 +387,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_get_commit_diff",
             description=desc.DESC_GET_COMMIT_DIFF,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -464,7 +401,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_search_projects",
             description=desc.DESC_SEARCH_PROJECTS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "search": {"type": "string", "description": desc.DESC_SEARCH_TERM},
@@ -477,7 +414,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_search_in_project",
             description=desc.DESC_SEARCH_IN_PROJECT,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -494,7 +431,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_LIST_BRANCHES,
             description=desc.DESC_LIST_BRANCHES,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": "Project ID or path (optional - auto-detects from git)"}
@@ -504,7 +441,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_LIST_PIPELINES,
             description=desc.DESC_LIST_PIPELINES,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -517,7 +454,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_LIST_USER_EVENTS,
             description=desc.DESC_LIST_USER_EVENTS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "username": {"type": "string", "description": desc.DESC_USERNAME},
@@ -536,7 +473,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_update_merge_request",
             description=desc.DESC_UPDATE_MR,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -561,7 +498,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_close_merge_request",
             description=desc.DESC_CLOSE_MR,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -573,7 +510,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_merge_merge_request",
             description=desc.DESC_MERGE_MR,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -592,7 +529,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_add_issue_comment",
             description=desc.DESC_ADD_ISSUE_COMMENT,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -605,7 +542,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_add_merge_request_comment",
             description=desc.DESC_ADD_MR_COMMENT,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -620,7 +557,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_approve_merge_request",
             description=desc.DESC_APPROVE_MR,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -632,7 +569,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_get_merge_request_approvals",
             description=desc.DESC_GET_MR_APPROVALS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -646,7 +583,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_LIST_TAGS,
             description=desc.DESC_LIST_TAGS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -658,7 +595,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_create_commit",
             description=desc.DESC_CREATE_COMMIT,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -688,7 +625,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_compare_refs",
             description=desc.DESC_COMPARE_REFS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -704,7 +641,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_LIST_RELEASES,
             description=desc.DESC_LIST_RELEASES,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -718,7 +655,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_LIST_PROJECT_MEMBERS,
             description=desc.DESC_LIST_PROJECT_MEMBERS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -731,7 +668,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_LIST_PROJECT_HOOKS,
             description=desc.DESC_LIST_PROJECT_HOOKS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID}
@@ -743,7 +680,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_get_merge_request_discussions",
             description=desc.DESC_GET_MR_DISCUSSIONS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -757,7 +694,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_resolve_discussion",
             description=desc.DESC_RESOLVE_DISCUSSION,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -770,7 +707,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_get_merge_request_changes",
             description=desc.DESC_GET_MR_CHANGES,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -784,7 +721,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_rebase_merge_request",
             description=desc.DESC_REBASE_MR,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -796,7 +733,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_cherry_pick_commit",
             description=desc.DESC_CHERRY_PICK,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -811,7 +748,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_summarize_merge_request",
             description=desc.DESC_SUMMARIZE_MR,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -824,7 +761,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_summarize_issue",
             description=desc.DESC_SUMMARIZE_ISSUE,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -837,7 +774,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_summarize_pipeline",
             description=desc.DESC_SUMMARIZE_PIPELINE,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -852,7 +789,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_smart_diff",
             description=desc.DESC_SMART_DIFF,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -867,7 +804,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_safe_preview_commit",
             description=desc.DESC_SAFE_PREVIEW_COMMIT,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -897,7 +834,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name="gitlab_batch_operations",
             description=desc.DESC_BATCH_OPERATIONS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -924,7 +861,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_LIST_PIPELINE_JOBS,
             description=desc.DESC_LIST_PIPELINE_JOBS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -938,7 +875,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_DOWNLOAD_JOB_ARTIFACT,
             description=desc.DESC_DOWNLOAD_JOB_ARTIFACT,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -951,7 +888,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_LIST_PROJECT_JOBS,
             description=desc.DESC_LIST_PROJECT_JOBS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -966,7 +903,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_SEARCH_USER,
             description=desc.DESC_SEARCH_USER,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "search": {"type": "string", "description": "Search query (name, username, or email fragment)"},
@@ -979,7 +916,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_USER_DETAILS,
             description=desc.DESC_GET_USER_DETAILS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "user_id": {"type": "string", "description": "Numeric user ID"},
@@ -990,7 +927,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_MY_PROFILE,
             description=desc.DESC_GET_MY_PROFILE,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {}
             }
@@ -998,7 +935,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_USER_CONTRIBUTIONS_SUMMARY,
             description=desc.DESC_GET_USER_CONTRIBUTIONS_SUMMARY,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "user_id": {"type": "string", "description": "Numeric user ID"},
@@ -1012,7 +949,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_USER_ACTIVITY_FEED,
             description=desc.DESC_GET_USER_ACTIVITY_FEED,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "user_id": {"type": "string", "description": "Numeric user ID"},
@@ -1031,7 +968,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_USER_OPEN_MRS,
             description=desc.DESC_GET_USER_OPEN_MRS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "user_id": {"type": "string", "description": "Numeric user ID"},
@@ -1045,7 +982,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_USER_REVIEW_REQUESTS,
             description=desc.DESC_GET_USER_REVIEW_REQUESTS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "user_id": {"type": "string", "description": "Numeric user ID"},
@@ -1060,7 +997,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_USER_OPEN_ISSUES,
             description=desc.DESC_GET_USER_OPEN_ISSUES,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "user_id": {"type": "string", "description": "Numeric user ID"},
@@ -1076,7 +1013,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_USER_REPORTED_ISSUES,
             description=desc.DESC_GET_USER_REPORTED_ISSUES,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "user_id": {"type": "string", "description": "Numeric user ID"},
@@ -1093,7 +1030,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_USER_RESOLVED_ISSUES,
             description=desc.DESC_GET_USER_RESOLVED_ISSUES,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "user_id": {"type": "string", "description": "Numeric user ID"},
@@ -1112,7 +1049,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_USER_COMMITS,
             description=desc.DESC_GET_USER_COMMITS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "user_id": {"type": "string", "description": "Numeric user ID"},
@@ -1130,7 +1067,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_USER_MERGE_COMMITS,
             description=desc.DESC_GET_USER_MERGE_COMMITS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "username": {"type": "string", "description": "Username string"},
@@ -1146,7 +1083,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_USER_CODE_CHANGES_SUMMARY,
             description=desc.DESC_GET_USER_CODE_CHANGES_SUMMARY,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "username": {"type": "string", "description": "Username string"},
@@ -1161,7 +1098,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_USER_SNIPPETS,
             description=desc.DESC_GET_USER_SNIPPETS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "username": {"type": "string", "description": "Username string"},
@@ -1174,7 +1111,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_USER_ISSUE_COMMENTS,
             description=desc.DESC_GET_USER_ISSUE_COMMENTS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "username": {"type": "string", "description": "Username string"},
@@ -1190,7 +1127,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_USER_MR_COMMENTS,
             description=desc.DESC_GET_USER_MR_COMMENTS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "username": {"type": "string", "description": "Username string"},
@@ -1206,7 +1143,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_USER_DISCUSSION_THREADS,
             description=desc.DESC_GET_USER_DISCUSSION_THREADS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "username": {"type": "string", "description": "Username string"},
@@ -1221,7 +1158,7 @@ def _build_tools() -> List[types.Tool]:
         types.Tool(
             name=TOOL_GET_USER_RESOLVED_THREADS,
             description=desc.DESC_GET_USER_RESOLVED_THREADS,
-            inputSchema={
+            input_schema={
                 "type": "object",
                 "properties": {
                     "username": {"type": "string", "description": "Username string"},
@@ -1246,7 +1183,7 @@ async def handle_list_tools() -> List[types.Tool]:
 
 async def handle_call_tool(
     name: str, arguments: dict | None
-) -> List[types.TextContent | types.ImageContent | types.EmbeddedResource]:
+) -> List[types.ContentBlock]:
     """Handle tool execution with comprehensive error handling"""
     try:
         client = get_gitlab_client()
@@ -1307,7 +1244,7 @@ async def _call_tool(_context, params: types.CallToolRequestParams) -> types.Cal
     arguments = params.arguments or {}
     if tool is None or not Draft202012Validator(tool.input_schema).is_valid(arguments):
         return types.CallToolResult(
-            isError=True,
+            is_error=True,
             content=[types.TextContent(type="text", text=ERROR_INVALID_INPUT)],
         )
     return types.CallToolResult(content=await handle_call_tool(params.name, arguments))

@@ -6,17 +6,7 @@ It is separated from server.py to improve readability and maintainability.
 """
 from typing import List
 
-try:
-    import mcp.types as types
-except ImportError:
-    # This is a mock for environments where mcp is not installed.
-    # The server itself will fail to start if mcp is truly missing.
-    class MockType:
-        def __init__(self, *args, **kwargs):
-            pass
-    class MockTypes:
-        Tool = MockType
-    types = MockTypes()
+import mcp.types as types
 
 from . import tool_descriptions as desc
 from .constants import *
@@ -27,7 +17,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_LIST_PROJECTS,
         description=desc.DESC_LIST_PROJECTS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "owned": {"type": "boolean", "description": desc.DESC_OWNED_PROJECTS, "default": False},
@@ -40,7 +30,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_PROJECT,
         description=desc.DESC_GET_PROJECT,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID_REQUIRED}
@@ -51,7 +41,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_CURRENT_PROJECT,
         description=desc.DESC_GET_CURRENT_PROJECT,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "path": {"type": "string", "description": desc.DESC_GIT_PATH}
@@ -63,7 +53,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_CURRENT_USER,
         description=desc.DESC_GET_CURRENT_USER,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {}
         }
@@ -71,7 +61,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_USER,
         description=desc.DESC_GET_USER,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "user_id": {"type": "integer", "description": desc.DESC_USER_ID},
@@ -84,7 +74,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_LIST_GROUPS,
         description=desc.DESC_LIST_GROUPS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "search": {"type": "string", "description": desc.DESC_SEARCH_TERM + " for groups"},
@@ -97,7 +87,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_GROUP,
         description=desc.DESC_GET_GROUP,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "group_id": {"type": "string", "description": desc.DESC_GROUP_ID},
@@ -109,7 +99,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_LIST_GROUP_PROJECTS,
         description=desc.DESC_LIST_GROUP_PROJECTS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "group_id": {"type": "string", "description": desc.DESC_GROUP_ID},
@@ -126,7 +116,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_LIST_ISSUES,
         description=desc.DESC_LIST_ISSUES,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -139,7 +129,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_ISSUE,
         description=desc.DESC_GET_ISSUE,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -153,7 +143,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_LIST_MRS,
         description=desc.DESC_LIST_MRS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -166,7 +156,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_MERGE_REQUEST,
         description=desc.DESC_GET_MR,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -178,7 +168,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_MR_NOTES,
         description=desc.DESC_GET_MR_NOTES,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -197,7 +187,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_FILE_CONTENT,
         description=desc.DESC_GET_FILE_CONTENT,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -210,7 +200,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_LIST_REPOSITORY_TREE,
         description=desc.DESC_LIST_TREE,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -225,7 +215,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_LIST_SNIPPETS,
         description=desc.DESC_LIST_SNIPPETS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -237,7 +227,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_SNIPPET,
         description=desc.DESC_GET_SNIPPET,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -249,7 +239,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_CREATE_SNIPPET,
         description=desc.DESC_CREATE_SNIPPET,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -265,7 +255,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_UPDATE_SNIPPET,
         description=desc.DESC_UPDATE_SNIPPET,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -284,7 +274,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_LIST_COMMITS,
         description=desc.DESC_LIST_COMMITS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -300,7 +290,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_COMMIT,
         description=desc.DESC_GET_COMMIT,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -313,7 +303,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_COMMIT_DIFF,
         description=desc.DESC_GET_COMMIT_DIFF,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -327,7 +317,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_SEARCH_PROJECTS,
         description=desc.DESC_SEARCH_PROJECTS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "search": {"type": "string", "description": desc.DESC_SEARCH_TERM},
@@ -340,7 +330,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_SEARCH_IN_PROJECT,
         description=desc.DESC_SEARCH_IN_PROJECT,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -357,7 +347,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_LIST_BRANCHES,
         description=desc.DESC_LIST_BRANCHES,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": "Project ID or path (optional - auto-detects from git)"}
@@ -367,7 +357,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_LIST_PIPELINES,
         description=desc.DESC_LIST_PIPELINES,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -380,7 +370,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_LIST_USER_EVENTS,
         description=desc.DESC_LIST_USER_EVENTS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "username": {"type": "string", "description": desc.DESC_USERNAME},
@@ -399,7 +389,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_UPDATE_MR,
         description=desc.DESC_UPDATE_MR,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -424,7 +414,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_CLOSE_MR,
         description=desc.DESC_CLOSE_MR,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -436,7 +426,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_MERGE_MR,
         description=desc.DESC_MERGE_MR,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -455,7 +445,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_ADD_ISSUE_COMMENT,
         description=desc.DESC_ADD_ISSUE_COMMENT,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -468,7 +458,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_ADD_MR_COMMENT,
         description=desc.DESC_ADD_MR_COMMENT,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -483,7 +473,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_APPROVE_MR,
         description=desc.DESC_APPROVE_MR,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -495,7 +485,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_MR_APPROVALS,
         description=desc.DESC_GET_MR_APPROVALS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -509,7 +499,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_LIST_TAGS,
         description=desc.DESC_LIST_TAGS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -521,7 +511,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_CREATE_COMMIT,
         description=desc.DESC_CREATE_COMMIT,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -551,7 +541,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_COMPARE_REFS,
         description=desc.DESC_COMPARE_REFS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -567,7 +557,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_LIST_RELEASES,
         description=desc.DESC_LIST_RELEASES,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -581,7 +571,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_LIST_PROJECT_MEMBERS,
         description=desc.DESC_LIST_PROJECT_MEMBERS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -594,7 +584,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_LIST_PROJECT_HOOKS,
         description=desc.DESC_LIST_PROJECT_HOOKS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID}
@@ -606,7 +596,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_MR_DISCUSSIONS,
         description=desc.DESC_GET_MR_DISCUSSIONS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -620,7 +610,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_RESOLVE_DISCUSSION,
         description=desc.DESC_RESOLVE_DISCUSSION,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -633,7 +623,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_MR_CHANGES,
         description=desc.DESC_GET_MR_CHANGES,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -647,7 +637,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_REBASE_MR,
         description=desc.DESC_REBASE_MR,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -659,7 +649,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_CHERRY_PICK_COMMIT,
         description=desc.DESC_CHERRY_PICK,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -674,7 +664,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_SUMMARIZE_MR,
         description=desc.DESC_SUMMARIZE_MR,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -687,7 +677,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_SUMMARIZE_ISSUE,
         description=desc.DESC_SUMMARIZE_ISSUE,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -700,7 +690,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_SUMMARIZE_PIPELINE,
         description=desc.DESC_SUMMARIZE_PIPELINE,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -715,7 +705,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_SMART_DIFF,
         description=desc.DESC_SMART_DIFF,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -730,7 +720,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_SAFE_PREVIEW_COMMIT,
         description=desc.DESC_SAFE_PREVIEW_COMMIT,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -760,7 +750,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_BATCH_OPERATIONS,
         description=desc.DESC_BATCH_OPERATIONS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -787,7 +777,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_LIST_PIPELINE_JOBS,
         description=desc.DESC_LIST_PIPELINE_JOBS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -801,7 +791,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_DOWNLOAD_JOB_ARTIFACT,
         description=desc.DESC_DOWNLOAD_JOB_ARTIFACT,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -814,7 +804,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_LIST_PROJECT_JOBS,
         description=desc.DESC_LIST_PROJECT_JOBS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "project_id": {"type": "string", "description": desc.DESC_PROJECT_ID},
@@ -829,7 +819,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_SEARCH_USER,
         description=desc.DESC_SEARCH_USER,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "search_term": {"type": "string", "description": "Username or email to search for"},
@@ -842,7 +832,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_USER_DETAILS,
         description=desc.DESC_GET_USER_DETAILS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "username": {"type": "string", "description": "Username string"},
@@ -855,7 +845,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_MY_PROFILE,
         description=desc.DESC_GET_MY_PROFILE,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {}
         }
@@ -863,7 +853,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_USER_CONTRIBUTIONS_SUMMARY,
         description=desc.DESC_GET_USER_CONTRIBUTIONS_SUMMARY,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "username": {"type": "string", "description": "Username string"},
@@ -876,7 +866,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_USER_ACTIVITY_FEED,
         description=desc.DESC_GET_USER_ACTIVITY_FEED,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "username": {"type": "string", "description": "Username string"},
@@ -893,7 +883,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_USER_OPEN_MRS,
         description=desc.DESC_GET_USER_OPEN_MRS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "username": {"type": "string", "description": "Username string"},
@@ -908,7 +898,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_USER_REVIEW_REQUESTS,
         description=desc.DESC_GET_USER_REVIEW_REQUESTS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "username": {"type": "string", "description": "Username string"},
@@ -922,7 +912,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_USER_OPEN_ISSUES,
         description=desc.DESC_GET_USER_OPEN_ISSUES,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "username": {"type": "string", "description": "Username string"},
@@ -937,7 +927,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_USER_REPORTED_ISSUES,
         description=desc.DESC_GET_USER_REPORTED_ISSUES,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "username": {"type": "string", "description": "Username string"},
@@ -952,7 +942,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_USER_RESOLVED_ISSUES,
         description=desc.DESC_GET_USER_RESOLVED_ISSUES,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "username": {"type": "string", "description": "Username string"},
@@ -969,7 +959,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_USER_COMMITS,
         description=desc.DESC_GET_USER_COMMITS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "username": {"type": "string", "description": "Username string"},
@@ -985,7 +975,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_USER_MERGE_COMMITS,
         description=desc.DESC_GET_USER_MERGE_COMMITS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "username": {"type": "string", "description": "Username string"},
@@ -1001,7 +991,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_USER_CODE_CHANGES_SUMMARY,
         description=desc.DESC_GET_USER_CODE_CHANGES_SUMMARY,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "username": {"type": "string", "description": "Username string"},
@@ -1015,7 +1005,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_USER_SNIPPETS,
         description=desc.DESC_GET_USER_SNIPPETS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "username": {"type": "string", "description": "Username string"},
@@ -1031,7 +1021,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_USER_ISSUE_COMMENTS,
         description=desc.DESC_GET_USER_ISSUE_COMMENTS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "username": {"type": "string", "description": "Username string"},
@@ -1047,7 +1037,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_USER_MR_COMMENTS,
         description=desc.DESC_GET_USER_MR_COMMENTS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "username": {"type": "string", "description": "Username string"},
@@ -1063,7 +1053,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_USER_DISCUSSION_THREADS,
         description=desc.DESC_GET_USER_DISCUSSION_THREADS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "username": {"type": "string", "description": "Username string"},
@@ -1078,7 +1068,7 @@ TOOLS: List[types.Tool] = [
     types.Tool(
         name=TOOL_GET_USER_RESOLVED_THREADS,
         description=desc.DESC_GET_USER_RESOLVED_THREADS,
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "username": {"type": "string", "description": "Username string"},
