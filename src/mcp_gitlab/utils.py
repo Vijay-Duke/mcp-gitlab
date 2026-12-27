@@ -4,7 +4,7 @@ Utility functions for MCP GitLab server
 import time
 import logging
 from functools import lru_cache, wraps
-from typing import TYPE_CHECKING, Dict, Any, Callable, Optional
+from typing import TYPE_CHECKING, Dict, Any, Callable, Optional, ParamSpec, TypeVar
 import gitlab.exceptions
 
 from .constants import (
@@ -24,6 +24,9 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+P = ParamSpec("P")
+R = TypeVar("R")
+
 
 def sanitize_error(error: Exception, custom_message: Optional[str] = None) -> Dict[str, str]:
     """
@@ -34,7 +37,7 @@ def sanitize_error(error: Exception, custom_message: Optional[str] = None) -> Di
         error: The exception that occurred
         custom_message: Optional custom message to use instead of default mapping
     """
-    error_map = {
+    error_map: dict[type[Exception], str] = {
         gitlab.exceptions.GitlabAuthenticationError: ERROR_AUTH_FAILED,
         gitlab.exceptions.GitlabGetError: ERROR_NOT_FOUND,
         gitlab.exceptions.GitlabHttpError: ERROR_GENERIC,
@@ -97,8 +100,8 @@ def retry_on_error(
     delay: float = RETRY_DELAY_BASE,
     backoff_factor: float = RETRY_BACKOFF_FACTOR,
     max_delay: float = MAX_RETRY_DELAY,
-    retry_exceptions: tuple = (gitlab.exceptions.GitlabHttpError,)
-):
+    retry_exceptions: tuple[type[Exception], ...] = (gitlab.exceptions.GitlabHttpError,),
+) -> Callable[[Callable[P, R]], Callable[P, R]]:
     """
     Decorator that implements retry logic with exponential backoff.
     
@@ -109,55 +112,31 @@ def retry_on_error(
         max_delay: Maximum delay between retries
         retry_exceptions: Tuple of exceptions that should trigger a retry
     """
-    def decorator(func: Callable) -> Callable:
+    if max_retries < 0:
+        raise ValueError("max_retries must be non-negative")
+
+    def decorator(func: Callable[P, R]) -> Callable[P, R]:
         @wraps(func)
-        def wrapper(*args, **kwargs):
-            return _execute_with_retry(
-                func, args, kwargs, max_retries, delay, 
-                backoff_factor, max_delay, retry_exceptions
-            )
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+            attempt = 0
+            current_delay = delay
+            while True:
+                try:
+                    return func(*args, **kwargs)
+                except retry_exceptions as error:
+                    if _is_rate_limit_error(error):
+                        raise
+                    if attempt >= max_retries:
+                        logger.error("All retry attempts failed for %s", func.__name__)
+                        raise
+                    _log_retry_attempt(func.__name__, attempt, max_retries, error, current_delay)
+                    time.sleep(current_delay)
+                    current_delay = min(current_delay * backoff_factor, max_delay)
+                    attempt += 1
+
         return wrapper
+
     return decorator
-
-
-def _execute_with_retry(
-    func: Callable,
-    args: tuple,
-    kwargs: dict,
-    max_retries: int,
-    delay: float,
-    backoff_factor: float,
-    max_delay: float,
-    retry_exceptions: tuple
-) -> Any:
-    """
-    Helper function to execute a function with retry logic.
-    
-    This is extracted to reduce cognitive complexity of the decorator.
-    """
-    last_exception = None
-    current_delay = delay
-    
-    for attempt in range(max_retries + 1):
-        try:
-            return func(*args, **kwargs)
-        except retry_exceptions as e:
-            last_exception = e
-            
-            # Check if it's a rate limit error (don't retry those)
-            if _is_rate_limit_error(e):
-                raise
-            
-            if attempt < max_retries:
-                _log_retry_attempt(func.__name__, attempt, max_retries, e, current_delay)
-                time.sleep(current_delay)
-                current_delay = min(current_delay * backoff_factor, max_delay)
-            else:
-                logger.error(f"All retry attempts failed for {func.__name__}")
-    
-    # If we get here, all retries failed
-    if last_exception:
-        raise last_exception
 
 
 def _is_rate_limit_error(exception: Exception) -> bool:
