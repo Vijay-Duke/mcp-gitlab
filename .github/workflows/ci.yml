@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v7
       
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.0.1
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           
@@ -63,7 +63,7 @@ jobs:
       - uses: actions/checkout@v7
       
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.0.1
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           
@@ -72,17 +72,19 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           
-      - name: Install dependencies
-        run: |
-          uv pip install -e .[test]
-          
+      - name: Install locked dependencies
+        run: uv sync --locked --extra test --python "${{ matrix.python-version }}"
+
       - name: Run tests with pytest
         run: |
-          pytest tests/ -v --cov=src/mcp_gitlab --cov-report=xml --cov-report=html --cov-report=term
-        env:
-          GITLAB_PRIVATE_TOKEN: ${{ secrets.GITLAB_PRIVATE_TOKEN }}
-          GITLAB_URL: https://gitlab.com
-          
+          .venv/bin/python -m pytest tests/ -m "not integration" -v --cov=src/mcp_gitlab --cov-report=xml --cov-report=html --cov-report=term
+
+      - name: Smoke test the installed wheel with the real MCP client
+        run: |
+          uv build --wheel
+          uv pip install --python .venv/bin/python --no-deps --reinstall dist/*.whl
+          .venv/bin/python -I tests/smoke_wheel.py
+
       - name: Upload coverage reports
         uses: actions/upload-artifact@v7
         with:
@@ -107,7 +109,7 @@ jobs:
       - uses: actions/checkout@v7
       
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.0.1
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           
@@ -149,7 +151,7 @@ jobs:
       - uses: actions/checkout@v7
       
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.0.1
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           
@@ -211,7 +213,7 @@ jobs:
       - uses: actions/checkout@v7
       
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.0.1
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           
