@@ -13,18 +13,27 @@ jobs:
   sonarcloud:
     name: SonarCloud Analysis
     runs-on: ubuntu-latest
+    permissions:
+      checks: read
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          
-      - name: SonarCloud Scan
-        uses: SonarSource/sonarcloud-github-action@master
+      # Automatic analysis already runs on GitHub. Starting a second scanner conflicts with it.
+      - name: Require the SonarCloud quality gate on this commit
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        continue-on-error: true
-        
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          for attempt in {1..30}; do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT_SHA/check-runs?per_page=100" \
+              --jq '[.check_runs[] | select(.app.slug == "sonarqubecloud" and .name == "SonarCloud Code Analysis")] | max_by(.id) | .conclusion // "pending"')
+            case "$result" in
+              success) echo "SonarCloud passed on $COMMIT_SHA"; exit 0 ;;
+              pending) sleep 10 ;;
+              *) echo "::error::SonarCloud returned $result on $COMMIT_SHA"; exit 1 ;;
+            esac
+          done
+          echo "::error::Timed out waiting for SonarCloud on $COMMIT_SHA"
+          exit 1
+
   codeql:
     name: CodeQL Analysis
     runs-on: ubuntu-latest
@@ -88,9 +97,7 @@ jobs:
       - name: Check complexity thresholds
         run: |
           xenon --max-absolute B --max-modules B --max-average A src/
-        continue-on-error: true
-        
+
       - name: Cognitive Complexity
         run: |
           flake8 src/ --select=CCR --max-cognitive-complexity=10
-        continue-on-error: true

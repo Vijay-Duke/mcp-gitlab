@@ -2,98 +2,97 @@ name: Security Scan
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [main, develop]
   pull_request:
-    branches: [ main, develop ]
+    branches: [main, develop]
   schedule:
-    - cron: '0 0 * * 1'  # Weekly on Monday
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  snyk:
-    name: Snyk Security Scan
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.14'
-      
-      - name: Run Snyk to check for vulnerabilities
-        uses: snyk/actions/python@master
-        env:
-          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        with:
-          args: --severity-threshold=high --file=pyproject.toml
-        continue-on-error: true  # Don't fail the build on vulnerabilities initially
-      
-      - name: Upload Snyk results to GitHub Code Scanning
-        uses: github/codeql-action/upload-sarif@v4
-        if: always()
-        with:
-          sarif_file: snyk.sarif
-        continue-on-error: true
-  
   pip-audit:
     name: Pip Audit
     runs-on: ubuntu-latest
-    env:
-      UV_SYSTEM_PYTHON: 1
     steps:
       - uses: actions/checkout@v7
-      
-      - name: Install uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-      
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.14'
-      
-      - name: Install dependencies
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Export the complete hash-locked dependencies
+        run: uv export --locked --all-extras --no-emit-project -o "$RUNNER_TEMP/requirements.txt" > /dev/null
+      - name: Check Python 3.14 dependencies against PyPI
+        run: uvx --python 3.14 pip-audit==2.10.1 --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+
+  osv:
+    name: OSV lock audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Check all supported platforms against OSV
+        run: uv audit --locked
+
+  services:
+    name: Check optional scanner credentials
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      safety: ${{ steps.config.outputs.safety }}
+      snyk: ${{ steps.config.outputs.snyk }}
+    steps:
+      - id: config
+        env:
+          HAS_SAFETY: ${{ secrets.SAFETY_API_KEY != '' }}
+          HAS_SNYK: ${{ secrets.SNYK_TOKEN != '' }}
         run: |
-          uv pip install -e .
-          uv pip install pip-audit
-      
-      - name: Run pip-audit
-        run: |
-          pip-audit --desc --fix --dry-run
-        continue-on-error: true
-  
+          echo "safety=$HAS_SAFETY" >> "$GITHUB_OUTPUT"
+          echo "snyk=$HAS_SNYK" >> "$GITHUB_OUTPUT"
+          echo "Optional service credentials available (Safety $HAS_SAFETY, Snyk $HAS_SNYK)" >> "$GITHUB_STEP_SUMMARY"
+
   safety:
     name: Safety Check
+    needs: services
+    if: needs.services.outputs.safety == 'true'
     runs-on: ubuntu-latest
-    env:
-      UV_SYSTEM_PYTHON: 1
     steps:
       - uses: actions/checkout@v7
-      
-      - name: Install uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-      
-      - name: Set up Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.14'
-      
-      - name: Install dependencies
-        run: |
-          uv pip install -e .
-          uv pip install safety
-      
-      - name: Run Safety check
-        run: |
-          safety check --json --output safety-report.json
-        continue-on-error: true
-      
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Run Safety CLI in an isolated environment
+        env:
+          SAFETY_API_KEY: ${{ secrets.SAFETY_API_KEY }}
+        run: uvx --python 3.12 safety==3.8.1 scan --output json > safety-report.json
       - name: Upload Safety report
         uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && hashFiles('safety-report.json') != ''
         with:
           name: safety-report
           path: safety-report.json
+          retention-days: 7
+
+  snyk:
+    name: Snyk Security Scan
+    needs: services
+    if: needs.services.outputs.snyk == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Prepare pinned Snyk inputs
+        run: |
+          uv sync --locked --no-build --no-install-project --python 3.14
+          uv export --locked --no-emit-project --no-hashes -o requirements.txt > /dev/null
+      - uses: snyk/actions/setup@11b673cfb4b0dc0d860a1323caa199d54950dcce
+      - name: Run Snyk
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: snyk test --file=requirements.txt --command=.venv/bin/python --severity-threshold=high --sarif-file-output=snyk.sarif
+      - name: Upload Snyk results to GitHub Code Scanning
+        uses: github/codeql-action/upload-sarif@v4
+        if: always() && hashFiles('snyk.sarif') != ''
+        with:
+          sarif_file: snyk.sarif
