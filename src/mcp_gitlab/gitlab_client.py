@@ -140,6 +140,15 @@ class GitLabClient:
         }
 
     @staticmethod
+    def _embedded_notes(discussion: Any) -> list[Any]:
+        # python-gitlab exposes a manager at .notes, with the actual JSON in .attributes.
+        attributes = getattr(discussion, "attributes", None)
+        notes = attributes.get("notes") if isinstance(attributes, dict) else getattr(discussion, "notes", None)
+        if not notes:
+            return []
+        return notes if isinstance(notes, list) else [notes]
+
+    @staticmethod
     def _discussion_note(note: Any) -> dict[str, Any]:
         # The API embeds plain JSON dictionaries inside discussion objects.
         fields = note if isinstance(note, dict) else getattr(note, "attributes", None) or vars(note)
@@ -447,7 +456,7 @@ class GitLabClient:
                     {
                         "id": getattr(d, "id", None),
                         "individual_note": getattr(d, "individual_note", False),
-                        "notes": [self._discussion_note(note) for note in getattr(d, "notes", [])],
+                        "notes": [self._discussion_note(note) for note in self._embedded_notes(d)],
                     }
                     for d in discussions
                 ],
@@ -2899,10 +2908,9 @@ class GitLabClient:
     ) -> Iterator[tuple[dict[str, Any], list[dict[str, Any]], bool]]:
         for mr, context in self._activity_items(project_id):
             for discussion in self._activity_page(mr.discussions, per_page=50):
-                raw_notes = getattr(discussion, "notes", None)
-                if not raw_notes:
+                notes = [self._activity_note(n) for n in self._embedded_notes(discussion)]
+                if not notes:
                     continue
-                notes = [self._activity_note(n) for n in (raw_notes if isinstance(raw_notes, list) else [raw_notes])]
                 resolved = getattr(discussion, "resolved", notes[0]["resolved"])
                 yield {**context, "id": getattr(discussion, "id", None), "notes_count": len(notes)}, notes, resolved
 

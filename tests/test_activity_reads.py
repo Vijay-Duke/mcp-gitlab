@@ -3,8 +3,10 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import gitlab
 import pytest
 from gitlab.exceptions import GitlabGetError, GitlabListError
+from gitlab.v4.objects import ProjectMergeRequestDiscussion
 
 from mcp_gitlab.gitlab_client import GitLabClient
 
@@ -141,3 +143,28 @@ def test_activity_does_not_disguise_unexpected_errors_as_empty_results(client, e
     with pytest.raises(type(error)) as caught:
         client.get_user_issue_comments("ada", project_id="one")
     assert caught.value is error
+
+
+def test_real_sdk_discussion_reads_embedded_notes_without_requesting_them(client):
+    project = gitlab.Gitlab("http://127.0.0.1").projects.get(42, lazy=True)
+    mr = project.mergerequests.get(17, lazy=True)
+    note = {
+        "id": 11,
+        "author": {"username": "ada"},
+        "body": "Reviewed",
+        "resolved": True,
+        "resolved_by": {"username": "ada"},
+        "resolved_at": "2026-01-03",
+    }
+    discussion = ProjectMergeRequestDiscussion(mr.discussions, {"id": "done", "notes": [note]})
+    project_api = client.gl.projects.get.return_value
+    mr_api = project_api.mergerequests.get.return_value
+    project_api.mergerequests.list.return_value = [mr_api]
+    mr_api.discussions.list.return_value = [discussion]
+
+    threads = client.get_user_discussion_threads("ada", project_id="42")
+    assert threads["discussion_threads"][0]["first_note"]["body"] == "Reviewed"
+    resolved = client.get_user_resolved_threads("ada", project_id="42")
+    assert resolved["resolved_threads"][0]["resolved_at"] == "2026-01-03"
+    result = client.get_merge_request_discussions("42", 17)
+    assert result["discussions"][0]["notes"][0]["id"] == 11
