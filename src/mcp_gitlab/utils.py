@@ -3,7 +3,7 @@ Utility functions for MCP GitLab server
 """
 import time
 import logging
-from functools import lru_cache, wraps
+from functools import WRAPPER_ASSIGNMENTS, lru_cache, wraps
 from typing import TYPE_CHECKING, Dict, Any, Callable, Optional, ParamSpec, TypeVar
 import gitlab.exceptions
 
@@ -68,30 +68,24 @@ def sanitize_error(error: Exception, custom_message: Optional[str] = None) -> Di
     }
 
 
-def timed_cache(seconds: int):
-    """
-    Decorator that provides time-based caching using lru_cache.
-    Cache expires after the specified number of seconds.
-    """
-    def decorator(func: Callable) -> Callable:
-        # Apply lru_cache
-        func = lru_cache(maxsize=CACHE_MAX_SIZE)(func)
-        func.lifetime = seconds
-        func.expiration = time.time() + seconds
-        
-        @wraps(func)
-        def wrapper(*args, **kwargs):
-            # Check if cache has expired
-            if time.time() > func.expiration:
-                func.cache_clear()
-                func.expiration = time.time() + func.lifetime
-            return func(*args, **kwargs)
-        
-        # Add method to manually clear cache
-        wrapper.cache_clear = func.cache_clear
-        wrapper.cache_info = func.cache_info
-        
+def timed_cache(seconds: int) -> Callable[[Callable[P, R]], Callable[P, R]]:
+    """Cache results for a fixed interval while preserving the wrapped signature."""
+
+    def decorator(func: Callable[P, R]) -> Callable[P, R]:
+        cached = lru_cache(maxsize=CACHE_MAX_SIZE)(func)
+        expiration = time.monotonic() + seconds
+
+        @wraps(cached, assigned=(*WRAPPER_ASSIGNMENTS, "cache_clear", "cache_info"))
+        def wrapper(*args: Any, **kwargs: Any) -> R:
+            nonlocal expiration
+            now = time.monotonic()
+            if now >= expiration:
+                cached.cache_clear()
+                expiration = now + seconds
+            return cached(*args, **kwargs)
+
         return wrapper
+
     return decorator
 
 
@@ -259,11 +253,11 @@ def _get_project_id_or_detect(client: Any, arguments: Optional[Dict[str, Any]], 
         ValueError: If no project ID provided and detection fails
     """
     if arguments and arguments.get("project_id"):
-        return arguments["project_id"]
+        return str(arguments["project_id"])
     
     detected = client.get_project_from_git(".")
-    if detected:
-        return detected["id"]
+    if detected and detected.get("id"):
+        return str(detected["id"])
     
     raise ValueError(error_message)
 

@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-from importlib.metadata import version
 from typing import List
 
 try:
@@ -26,6 +25,7 @@ if not __package__:
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from mcp_gitlab.version import __version__
 from mcp_gitlab.gitlab_client import GitLabClient, GitLabConfig
 from mcp_gitlab.git_detector import GitDetector
 from mcp_gitlab.utils import GitLabClientManager, sanitize_error, truncate_response
@@ -1252,7 +1252,7 @@ async def _call_tool(_context, params: types.CallToolRequestParams) -> types.Cal
 
 server = Server(
     "mcp-gitlab",
-    version=version("mcp-gitlab"),
+    version=__version__,
     on_list_tools=_list_tools,
     on_call_tool=_call_tool,
 )

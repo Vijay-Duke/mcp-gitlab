@@ -67,7 +67,7 @@ class GitDetector:
     @staticmethod
     def parse_git_config(config_content: str) -> Dict[str, Dict[str, str]]:
         """Parse git config file content into a dictionary"""
-        config = {}
+        config: dict[str, dict[str, str]] = {}
         current_section = None
         
         for line in config_content.split('\n'):
@@ -169,6 +169,11 @@ class GitDetector:
                     url = f"ssh://{host_part}/{path_part}"
             
             parsed = urlparse(url)
+            # Never expose embedded credentials or query strings in tool results.
+            netloc = parsed.netloc.rsplit("@", 1)[-1]
+            if parsed.scheme == "ssh" and parsed.username == "git":
+                netloc = "git@" + netloc
+            url = parsed._replace(netloc=netloc, params="", query="", fragment="").geturl()
             
             # Extract host
             host = parsed.hostname or parsed.netloc.split("@")[-1].split(":")[0]
@@ -205,8 +210,8 @@ class GitDetector:
                 "url": url
             }
             
-        except Exception as e:
-            logger.debug(f"Failed to parse GitLab URL '{url}': {e}")
+        except (ValueError, TypeError):
+            logger.debug("Failed to parse GitLab remote URL")
             return None
     
     @classmethod
@@ -239,7 +244,7 @@ class GitDetector:
                 return parsed
         
         # Try other remotes
-        for remote_name, remote_url in remotes.items():
+        for remote_url in remotes.values():
             parsed = cls.parse_gitlab_url(remote_url)
             if parsed:
                 parsed["branch"] = cls.get_current_branch(path)
@@ -264,12 +269,12 @@ class GitDetector:
         
         if gitlab_host:
             # Normalize hosts for comparison
-            url_host = parsed["host"].lower().replace("www.", "")
+            url_host = str(parsed["host"]).lower().removeprefix("www.")
             check_host = (
                 gitlab_host.lower()
-                .replace("www.", "")
-                .replace("https://", "")
-                .replace("http://", "")
+                .removeprefix("https://")
+                .removeprefix("http://")
+                .removeprefix("www.")
                 .split("/")[0]
             )
             return url_host == check_host

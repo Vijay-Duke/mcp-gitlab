@@ -110,7 +110,7 @@ class RateLimiter:
             return {
                 'requests_per_minute_remaining': max(0, self.config.requests_per_minute - minute_count),
                 'requests_per_hour_remaining': max(0, self.config.requests_per_hour - hour_count),
-                'burst_remaining': self._buckets.get(client_id, TokenBucket()).tokens if client_id in self._buckets else self.config.burst_size
+                'burst_remaining': int(self._buckets[client_id].tokens) if client_id in self._buckets else self.config.burst_size
             }
     
     def reset_client(self, client_id: str):
@@ -143,7 +143,7 @@ class TokenBucket:
         """
         self.capacity = capacity
         self.refill_rate = refill_rate
-        self.tokens = capacity
+        self.tokens: float = capacity
         self.last_refill = time.time()
     
     def consume(self, tokens: int = 1) -> bool:
@@ -176,7 +176,7 @@ class TokenBucket:
         
         return (1 - self.tokens) / self.refill_rate
     
-    def _refill(self):
+    def _refill(self) -> None:
         """Refill tokens based on elapsed time."""
         now = time.time()
         elapsed = now - self.last_refill
@@ -193,7 +193,7 @@ class GitLabAPIRateLimiter:
     Respects GitLab's rate limits and headers.
     """
     
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize GitLab API rate limiter."""
         self._limits: Dict[str, Dict] = {}
         self._lock = Lock()

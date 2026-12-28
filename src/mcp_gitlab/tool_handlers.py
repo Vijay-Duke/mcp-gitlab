@@ -63,11 +63,11 @@ def require_argument(arguments: Optional[Dict[str, Any]], key: str, error_msg: O
 def get_project_id_or_detect(client: GitLabClient, arguments: Optional[Dict[str, Any]]) -> Optional[str]:
     """Get project_id from arguments or detect from git repository"""
     if arguments and arguments.get("project_id"):
-        return arguments["project_id"]
+        return str(arguments["project_id"])
     
     detected = client.get_project_from_git(".")
-    if detected:
-        return detected["id"]
+    if detected and detected.get("id"):
+        return str(detected["id"])
     
     return None
 
@@ -1068,11 +1068,6 @@ TOOL_HANDLERS = {
     TOOL_SMART_DIFF: handle_smart_diff,
     TOOL_SAFE_PREVIEW_COMMIT: handle_safe_preview_commit,
     TOOL_BATCH_OPERATIONS: handle_batch_operations,
-    
-    # Job and Artifact handlers
-    TOOL_LIST_PIPELINE_JOBS: handle_list_pipeline_jobs,
-    TOOL_DOWNLOAD_JOB_ARTIFACT: handle_download_job_artifact,
-    TOOL_LIST_PROJECT_JOBS: handle_list_project_jobs,
     
     # User & Profile handlers
     TOOL_SEARCH_USER: handle_search_user,
