@@ -1,15 +1,23 @@
+import logging
 import os
 import re
-from typing import Optional, Dict, Any, List
+from typing import Any
 from urllib.parse import urlparse
-import logging
 
 logger = logging.getLogger(__name__)
 
 
+def _config_section(line: str) -> str | None:
+    match = re.match(r'\[([^\s]+)(?:\s+"([^"]+)")?\]', line)
+    if not match:
+        return None
+    section, name = match.groups()
+    return f"{section}:{name}" if name else section
+
+
 class GitDetector:
     """Detect and parse GitLab project information from git repositories using file-based approach"""
-    
+
     @staticmethod
     def is_git_repository(path: str = ".") -> bool:
         """Check if the given path is inside a git repository by looking for .git directory"""
@@ -22,12 +30,12 @@ class GitDetector:
                 return False
         except (ValueError, OSError):
             return False
-        
+
         # Check for .git directory
         git_dir = os.path.join(path, ".git")
         if os.path.isdir(git_dir):
             return True
-        
+
         # Check if we're in a subdirectory of a git repository
         current = path
         while current != os.path.dirname(current):  # While not at root
@@ -35,11 +43,11 @@ class GitDetector:
             if os.path.isdir(git_dir):
                 return True
             current = os.path.dirname(current)
-        
+
         return False
-    
+
     @staticmethod
-    def find_git_directory(path: str = ".") -> Optional[str]:
+    def find_git_directory(path: str = ".") -> str | None:
         """Find the .git directory for the given path"""
         # Validate path
         try:
@@ -48,12 +56,12 @@ class GitDetector:
                 return None
         except (ValueError, OSError):
             return None
-        
+
         # Check current directory first
         git_dir = os.path.join(path, ".git")
         if os.path.isdir(git_dir):
             return git_dir
-        
+
         # Check parent directories
         current = path
         while current != os.path.dirname(current):
@@ -61,83 +69,81 @@ class GitDetector:
             if os.path.isdir(git_dir):
                 return git_dir
             current = os.path.dirname(current)
-        
+
         return None
-    
+
     @staticmethod
-    def parse_git_config(config_content: str) -> Dict[str, Dict[str, str]]:
+    def parse_git_config(config_content: str) -> dict[str, dict[str, str]]:
         """Parse git config file content into a dictionary"""
         config: dict[str, dict[str, str]] = {}
         current_section = None
-        
-        for line in config_content.split('\n'):
+
+        for line in config_content.split("\n"):
             line = line.strip()
-            
+
             # Skip empty lines and comments
-            if not line or line.startswith('#'):
+            if not line or line.startswith("#"):
                 continue
-            
+
             # Section header [section "name"]
-            section_match = re.match(r'\[([^\s]+)(?:\s+"([^"]+)")?\]', line)
-            if section_match:
-                section_type = section_match.group(1)
-                section_name = section_match.group(2) or ""
-                current_section = f"{section_type}:{section_name}" if section_name else section_type
+            section = _config_section(line)
+            if section:
+                current_section = section
                 config[current_section] = {}
                 continue
-            
+
             # Key-value pair
-            if current_section and '=' in line:
-                key, value = line.split('=', 1)
+            if current_section and "=" in line:
+                key, value = line.split("=", 1)
                 config[current_section][key.strip()] = value.strip()
-        
+
         return config
-    
+
     @staticmethod
-    def get_remote_urls(path: str = ".") -> Dict[str, str]:
+    def get_remote_urls(path: str = ".") -> dict[str, str]:
         """Get all git remote URLs by reading .git/config file"""
         git_dir = GitDetector.find_git_directory(path)
         if not git_dir:
             return {}
-        
+
         config_file = os.path.join(git_dir, "config")
         if not os.path.isfile(config_file):
             return {}
-        
+
         try:
-            with open(config_file, 'r', encoding='utf-8') as f:
+            with open(config_file, encoding="utf-8") as f:
                 config_content = f.read()
-            
+
             config = GitDetector.parse_git_config(config_content)
             remotes = {}
-            
+
             # Find all remote sections
             for section_name, section_data in config.items():
                 if section_name.startswith("remote:"):
                     remote_name = section_name.split(":", 1)[1]
                     if "url" in section_data:
                         remotes[remote_name] = section_data["url"]
-            
+
             return remotes
         except OSError as e:
             logger.debug(f"Failed to read git config: {e}")
             return {}
-    
+
     @staticmethod
-    def get_current_branch(path: str = ".") -> Optional[str]:
+    def get_current_branch(path: str = ".") -> str | None:
         """Get the current git branch name by reading .git/HEAD"""
         git_dir = GitDetector.find_git_directory(path)
         if not git_dir:
             return None
-        
+
         head_file = os.path.join(git_dir, "HEAD")
         if not os.path.isfile(head_file):
             return None
-        
+
         try:
-            with open(head_file, 'r', encoding='utf-8') as f:
+            with open(head_file, encoding="utf-8") as f:
                 head_content = f.read().strip()
-            
+
             # HEAD can be either a ref or a commit hash
             if head_content.startswith("ref: refs/heads/"):
                 return head_content.replace("ref: refs/heads/", "")
@@ -147,11 +153,11 @@ class GitDetector:
         except OSError as e:
             logger.debug(f"Failed to read HEAD file: {e}")
             return None
-    
+
     @staticmethod
-    def parse_gitlab_url(url: str) -> Optional[Dict[str, Any]]:
+    def parse_gitlab_url(url: str) -> dict[str, Any] | None:
         """Parse a GitLab URL and extract project information
-        
+
         Supports formats:
         - https://gitlab.com/group/project.git
         - https://gitlab.com/group/subgroup/project
@@ -168,51 +174,37 @@ class GitDetector:
             if parsed.scheme == "ssh" and parsed.username == "git":
                 netloc = "git@" + netloc
             url = parsed._replace(netloc=netloc, params="", query="", fragment="").geturl()
-            
+
             # Extract host
             host = parsed.hostname or parsed.netloc.split("@")[-1].split(":")[0]
             if not host:
                 return None
-            
-            # Extract path and clean it
-            path = parsed.path
-            if not path or path == "/":
-                return None
 
-            # Remove leading slash and .git suffix
-            path = path.strip("/")
-            if path.endswith(".git"):
-                path = path[:-4]
-            
+            path = parsed.path.strip("/").removesuffix(".git")
+
             # Split into namespace and project
             path_parts = path.split("/")
             if len(path_parts) < 2:
                 return None
-            
+
             project_name = path_parts[-1]
             namespace = "/".join(path_parts[:-1])
-            
-            return {
-                "host": host,
-                "namespace": namespace,
-                "project": project_name,
-                "path": path,
-                "url": url
-            }
-            
+
+            return {"host": host, "namespace": namespace, "project": project_name, "path": path, "url": url}
+
         except (ValueError, TypeError):
             logger.debug("Failed to parse GitLab remote URL")
             return None
-    
+
     @classmethod
-    def detect_gitlab_project(cls, path: str = ".", preferred_remote: str = "origin") -> Optional[Dict[str, Any]]:
+    def detect_gitlab_project(cls, path: str = ".", preferred_remote: str = "origin") -> dict[str, Any] | None:
         """Detect GitLab project from git repository
-        
+
         Returns:
             Dictionary with project information or None if not found
             {
                 "host": "gitlab.com",
-                "namespace": "group/subgroup", 
+                "namespace": "group/subgroup",
                 "project": "project-name",
                 "path": "group/subgroup/project-name",
                 "url": "original-remote-url",
@@ -221,29 +213,29 @@ class GitDetector:
         """
         if not cls.is_git_repository(path):
             return None
-        
+
         remotes = cls.get_remote_urls(path)
         if not remotes:
             return None
-        
+
         # Try preferred remote first
         if preferred_remote in remotes:
             parsed = cls.parse_gitlab_url(remotes[preferred_remote])
             if parsed:
                 parsed["branch"] = cls.get_current_branch(path)
                 return parsed
-        
+
         # Try other remotes
         for remote_url in remotes.values():
             parsed = cls.parse_gitlab_url(remote_url)
             if parsed:
                 parsed["branch"] = cls.get_current_branch(path)
                 return parsed
-        
+
         return None
-    
+
     @classmethod
-    def is_gitlab_url(cls, url: str, gitlab_host: Optional[str] = None) -> bool:
+    def is_gitlab_url(cls, url: str, gitlab_host: str | None = None) -> bool:
         """Check if a URL is a GitLab URL.
 
         Args:
@@ -256,16 +248,12 @@ class GitDetector:
         parsed = cls.parse_gitlab_url(url)
         if not parsed:
             return False
-        
+
         if gitlab_host:
             # Normalize hosts for comparison
             url_host = str(parsed["host"]).lower().removeprefix("www.")
             check_host = (
-                gitlab_host.lower()
-                .removeprefix("https://")
-                .removeprefix("http://")
-                .removeprefix("www.")
-                .split("/")[0]
+                gitlab_host.lower().removeprefix("https://").removeprefix("http://").removeprefix("www.").split("/")[0]
             )
             return url_host == check_host
 
@@ -275,7 +263,7 @@ class GitDetector:
         #   - self-hosted instances whose hostname contains a distinct
         #     ``gitlab`` label (e.g., ``gitlab.example.com`` or
         #     ``sub.gitlab.example.org``)
-        host = parsed["host"].lower()
+        host = str(parsed["host"]).lower()
 
         # Official GitLab SaaS domain
         if host == "gitlab.com" or host.endswith(".gitlab.com"):
@@ -283,7 +271,4 @@ class GitDetector:
 
         # Self-hosted GitLab instances: look for a '.gitlab.' label or a
         # hostname starting with 'gitlab.'
-        if host.startswith("gitlab.") or ".gitlab." in host:
-            return True
-
-        return False
+        return host.startswith("gitlab.") or ".gitlab." in host

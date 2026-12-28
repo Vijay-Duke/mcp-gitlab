@@ -4,21 +4,6 @@ This module provides standardized descriptions for all GitLab MCP tool parameter
 For GitLab API documentation, see: https://docs.gitlab.com/ee/api/
 """
 
-# Import error messages from constants
-from mcp_gitlab.constants import (
-    ERROR_NO_PROJECT,
-    ERROR_INVALID_REF,
-    ERROR_PERMISSION_DENIED,
-    ERROR_MERGE_CONFLICT,
-    ERROR_PIPELINE_REQUIRED,
-    ERROR_NO_TOKEN,
-    ERROR_AUTH_FAILED,
-    ERROR_NOT_FOUND,
-    ERROR_RATE_LIMIT,
-    ERROR_GENERIC,
-    ERROR_INVALID_INPUT
-)
-
 # ============================================================================
 # AUTHENTICATION & USER TOOL DESCRIPTIONS
 # ============================================================================
@@ -51,7 +36,7 @@ Parameters:
 Use either user_id OR username, not both.
 
 Examples:
-- Get user profile for @mentions: get_user(username="johndoe")  
+- Get user profile for @mentions: get_user(username="johndoe")
 - Look up user from commit author: get_user(user_id=12345)
 - Display user info in applications
 
@@ -462,10 +447,10 @@ Features supported:
   - Tables, links, images
 Examples:
   'Fixes #123 by updating validation logic.
-  
+
   - [x] Add input validation
   - [ ] Update tests
-  
+
   cc @teamlead for review'"""
 
 # Assignment Parameters
@@ -617,7 +602,7 @@ Features:
   - Slash commands: /assign @user
 Examples:
   'LGTM! 👍'
-  
+
   'Found an issue in line 42:
   ```python
   # This could be None
@@ -1829,7 +1814,7 @@ Format: Numeric pipeline identifier
 Example: 12345
 How to find: From pipeline URLs or gitlab_list_pipelines response"""
 
-DESC_JOB_ID = """Job ID  
+DESC_JOB_ID = """Job ID
 Type: integer
 Format: Numeric job identifier
 Example: 67890
@@ -1864,7 +1849,7 @@ Example response:
 [{
   "id": 12345,
   "name": "test:unit",
-  "stage": "test", 
+  "stage": "test",
   "status": "success",
   "created_at": "2023-01-01T10:00:00Z",
   "duration": 120.5,
@@ -1909,7 +1894,7 @@ Example response:
   "id": 67890,
   "name": "deploy:staging",
   "stage": "deploy",
-  "status": "failed", 
+  "status": "failed",
   "pipeline": {"id": 123, "ref": "main"},
   "commit": {"short_id": "abc1234"},
   "created_at": "2023-01-01T15:30:00Z",
@@ -1926,13 +1911,13 @@ Related tools:
 
 DESC_SEARCH_USER = """Search for GitLab users based on partial information or search criteria.
 
-This tool is useful when you don't have the exact username or ID, but need to find users 
+This tool is useful when you don't have the exact username or ID, but need to find users
 based on name, email, or other search terms.
 **Use this tool when you need to find users based on partial information or search queries.**
 
 Examples:
 - Find users by partial name: search_user("John Sm")
-- Search by email domain: search_user("@company.com") 
+- Search by email domain: search_user("@company.com")
 - Find users for team assignments
 
 Returns user information including:
@@ -2020,7 +2005,7 @@ Example usage:
 
 DESC_GET_USER_CONTRIBUTIONS_SUMMARY = """Summarize user's recent contributions across issues, MRs, and commits
 
-Get a comprehensive overview of a user's activity and contributions over a 
+Get a comprehensive overview of a user's activity and contributions over a
 specified time period, aggregating data from multiple sources.
 
 Returns contribution summary including:
@@ -2037,7 +2022,7 @@ Use cases:
 - Project health monitoring
 
 Parameters:
-- user_id: Numeric user ID  
+- user_id: Numeric user ID
 - username: Username string (use either user_id or username)
 - since: Start date for analysis (YYYY-MM-DD)
 - until: End date for analysis (YYYY-MM-DD)
@@ -2059,7 +2044,7 @@ MRs, comments, and other interactions across all accessible projects.
 
 Returns activity timeline with:
 - Event details: type, target, description
-- Timestamps: creation and update times  
+- Timestamps: creation and update times
 - Project context: where activity occurred
 - Related objects: linked issues, MRs, commits
 - Action metadata: push details, comment excerpts
@@ -2072,7 +2057,7 @@ Use cases:
 
 Parameters:
 - user_id: Numeric user ID
-- username: Username string (use either user_id or username)  
+- username: Username string (use either user_id or username)
 - action: Filter by action type (created, updated, closed, merged, etc.)
 - target_type: Filter by target (Issue, MergeRequest, Project, etc.)
 - after: Events after this date (YYYY-MM-DD)
@@ -2083,14 +2068,14 @@ Parameters:
 Example: Get recent issue activities
 ```
 {
-  "username": "johndoe", 
+  "username": "johndoe",
   "target_type": "Issue",
   "after": "2024-01-01"
 }
 ```"""
 
 # ============================================================================
-# USER'S ISSUES & MRS TOOL DESCRIPTIONS  
+# USER'S ISSUES & MRS TOOL DESCRIPTIONS
 # ============================================================================
 
 DESC_GET_USER_OPEN_MRS = """Get all open merge requests authored by a user
@@ -2107,7 +2092,7 @@ Returns MR information including:
 
 Use cases:
 - Personal MR dashboard
-- Team workload monitoring  
+- Team workload monitoring
 - Code review queue management
 - Sprint planning and tracking
 
@@ -2123,13 +2108,13 @@ Example: Get user's open MRs sorted by update time
 {
   "username": "johndoe",
   "sort": "updated",
-  "per_page": 10  
+  "per_page": 10
 }
 ```"""
 
 DESC_GET_USER_REVIEW_REQUESTS = """Get MRs where user is assigned as reviewer with pending action
 
-Find all merge requests where the specified user has been assigned as a 
+Find all merge requests where the specified user has been assigned as a
 reviewer and their review/approval is still pending.
 
 Returns pending review requests with:
@@ -2183,7 +2168,7 @@ Use cases:
 - Sprint and milestone planning
 
 Parameters:
-- user_id: Numeric user ID  
+- user_id: Numeric user ID
 - username: Username string (use either user_id or username)
 - severity: Filter by severity level
 - sla_status: Filter by SLA compliance (at_risk, overdue, ok)
@@ -2232,7 +2217,7 @@ Parameters:
 - user_id: Numeric user ID
 - username: Username string (use either user_id or username)
 - state: Filter by state (opened, closed, all)
-- since: Issues created after date (YYYY-MM-DD) 
+- since: Issues created after date (YYYY-MM-DD)
 - until: Issues created before date (YYYY-MM-DD)
 - sort: Sort order (created, updated, closed)
 - per_page: Results per page (default: 20)
@@ -2256,7 +2241,7 @@ showing their problem-solving contributions and impact.
 Returns resolved issues with:
 - Issue details: original problem, resolution
 - Resolution info: how it was closed, related MRs
-- Timeline: resolution time, effort indicators  
+- Timeline: resolution time, effort indicators
 - Impact: complexity, stakeholders affected
 - Recognition: contribution to project health
 
@@ -2268,12 +2253,12 @@ Use cases:
 
 Parameters:
 - user_id: Numeric user ID
-- username: Username string (use either user_id or username) 
+- username: Username string (use either user_id or username)
 - since: Resolved after date (YYYY-MM-DD)
 - until: Resolved before date (YYYY-MM-DD)
 - complexity: Filter by resolution complexity
 - sort: Sort order (closed, complexity, impact)
-- per_page: Results per page (default: 20) 
+- per_page: Results per page (default: 20)
 - page: Page number (default: 1)
 
 Example: Get issues resolved this quarter
@@ -2314,7 +2299,7 @@ Returns commit information with:
 
 Use cases:
 - Code contribution tracking
-- Development velocity analysis  
+- Development velocity analysis
 - Code review preparation
 - Performance evaluations
 
@@ -2332,7 +2317,7 @@ Parameters:
 Example: Get user commits from main branch last month
 ```
 {
-  "username": "johndoe", 
+  "username": "johndoe",
   "branch": "main",
   "since": "2024-01-01",
   "until": "2024-01-31",
@@ -2352,13 +2337,13 @@ Examples:
 
 For all commits authored by user, use 'gitlab_get_user_commits' instead.
 
-Find all commits that originated from merge requests created by the 
+Find all commits that originated from merge requests created by the
 specified user, tracking their integrated contributions.
 
 Returns merge-related commits with:
 - Commit details: SHA, message, merge info
 - MR context: original MR, review process
-- Integration info: target branch, merge strategy  
+- Integration info: target branch, merge strategy
 - Quality metrics: review feedback, CI results
 - Timeline: development to integration time
 
@@ -2374,7 +2359,7 @@ Parameters:
 - project_id: Optional project scope filter
 - target_branch: Filter by target branch (e.g., main)
 - since: MRs merged after date (YYYY-MM-DD)
-- until: MRs merged before date (YYYY-MM-DD) 
+- until: MRs merged before date (YYYY-MM-DD)
 - include_review_metrics: Include review statistics
 - per_page: Results per page (default: 20)
 - page: Page number (default: 1)
@@ -2383,7 +2368,7 @@ Example: Get merged contributions to main branch
 ```
 {
   "username": "johndoe",
-  "target_branch": "main", 
+  "target_branch": "main",
   "since": "2024-01-01",
   "include_review_metrics": true
 }
@@ -2408,7 +2393,7 @@ Use cases:
 - Performance review data
 
 Parameters:
-- user_id: Numeric user ID  
+- user_id: Numeric user ID
 - username: Username string (use either user_id or username)
 - project_id: Optional project scope filter
 - since: Analysis period start (YYYY-MM-DD)
@@ -2421,7 +2406,7 @@ Example: Get quarterly code change summary
 ```
 {
   "username": "johndoe",
-  "since": "2024-01-01", 
+  "since": "2024-01-01",
   "until": "2024-03-31",
   "include_languages": true,
   "granularity": "weekly"
@@ -2443,7 +2428,7 @@ Returns snippet information with:
 Use cases:
 - Personal code library management
 - Knowledge sharing and documentation
-- Code reuse and template management  
+- Code reuse and template management
 - Developer portfolio and examples
 
 Parameters:
@@ -2460,7 +2445,7 @@ Example: Get user's public snippets
 ```
 {
   "username": "johndoe",
-  "visibility": "public", 
+  "visibility": "public",
   "sort": "created"
 }
 ```"""
@@ -2555,7 +2540,7 @@ issues, merge requests, and other collaborative contexts.
 Returns discussion thread information with:
 - Thread details: initial message, topic, context
 - Engagement: replies, participants, resolution
-- Origin: issue/MR association, project context  
+- Origin: issue/MR association, project context
 - Timeline: creation, activity, resolution dates
 - Impact: influence on decisions and outcomes
 
@@ -2600,7 +2585,7 @@ Returns resolved thread information with:
 
 Use cases:
 - Code review effectiveness tracking
-- Collaboration quality assessment  
+- Collaboration quality assessment
 - Mentoring and guidance evaluation
 - Team productivity insights
 
@@ -2609,7 +2594,7 @@ Parameters:
 - username: Username string (use either user_id or username)
 - project_id: Optional project scope filter
 - resolution_type: How thread was resolved
-- since: Resolved after date (YYYY-MM-DD) 
+- since: Resolved after date (YYYY-MM-DD)
 - until: Resolved before date (YYYY-MM-DD)
 - context_type: Filter by context (MergeRequest, Issue, all)
 - sort: Sort order (resolved, created, impact)

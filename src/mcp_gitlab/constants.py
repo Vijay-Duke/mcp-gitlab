@@ -2,6 +2,7 @@
 Constants and configuration values for MCP GitLab server
 Environment variables can override these defaults with GITLAB_ prefix
 """
+
 import os
 
 # Pagination settings (environment configurable)
@@ -11,11 +12,13 @@ SMALL_PAGE_SIZE = int(os.getenv("GITLAB_SMALL_PAGE_SIZE", "20"))
 
 # Response settings (environment configurable)
 DEFAULT_MAX_BODY_LENGTH = int(os.getenv("GITLAB_MAX_BODY_LENGTH", "500"))
-MAX_RESPONSE_SIZE = int(os.getenv("GITLAB_MAX_RESPONSE_SIZE", "25000"))  # Maximum characters in a response to avoid token limits
+MAX_RESPONSE_SIZE = int(
+    os.getenv("GITLAB_MAX_RESPONSE_SIZE", "25000")
+)  # Maximum characters in a response to avoid token limits
 
 # Cache settings (environment configurable)
 CACHE_TTL_SHORT = int(os.getenv("GITLAB_CACHE_TTL_SHORT", "60"))  # 1 minute for rapidly changing data
-CACHE_TTL_MEDIUM = int(os.getenv("GITLAB_CACHE_TTL_MEDIUM", "300"))  # 5 minutes for moderately changing data  
+CACHE_TTL_MEDIUM = int(os.getenv("GITLAB_CACHE_TTL_MEDIUM", "300"))  # 5 minutes for moderately changing data
 CACHE_TTL_LONG = int(os.getenv("GITLAB_CACHE_TTL_LONG", "3600"))  # 1 hour for rarely changing data
 CACHE_MAX_SIZE = int(os.getenv("GITLAB_CACHE_MAX_SIZE", "128"))  # Maximum number of cached items
 
@@ -40,16 +43,21 @@ LOG_FORMAT = os.getenv("GITLAB_LOG_FORMAT", "%(asctime)s - %(name)s - %(levelnam
 JSON_LOGGING = os.getenv("GITLAB_JSON_LOGGING", "false").lower() == "true"
 
 # Error messages (environment configurable)
-ERROR_NO_TOKEN = os.getenv("GITLAB_ERROR_NO_TOKEN", """No GitLab authentication token found.
+ERROR_NO_TOKEN = os.getenv(
+    "GITLAB_ERROR_NO_TOKEN",
+    """No GitLab authentication token found.
 
 To fix:
 1. Set environment variable: export GITLAB_PRIVATE_TOKEN='your-token-here'
 2. Or: export GITLAB_OAUTH_TOKEN='your-oauth-token'
 3. Create token at: GitLab > Settings > Access Tokens
 
-Required scopes: api, read_api""")
+Required scopes: api, read_api""",
+)
 
-ERROR_AUTH_FAILED = os.getenv("GITLAB_ERROR_AUTH_FAILED", """Authentication failed.
+ERROR_AUTH_FAILED = os.getenv(
+    "GITLAB_ERROR_AUTH_FAILED",
+    """Authentication failed.
 
 Possible causes:
 1. Token expired - Create new token
@@ -58,9 +66,12 @@ Possible causes:
 
 To debug:
 - Test token: curl -H "PRIVATE-TOKEN: your-token" https://gitlab.com/api/v4/user
-- Check scopes at: GitLab > Settings > Access Tokens""")
+- Check scopes at: GitLab > Settings > Access Tokens""",
+)
 
-ERROR_NOT_FOUND = os.getenv("GITLAB_ERROR_NOT_FOUND", """The requested resource was not found.
+ERROR_NOT_FOUND = os.getenv(
+    "GITLAB_ERROR_NOT_FOUND",
+    """The requested resource was not found.
 
 Common causes:
 1. Wrong ID/path - Double-check the identifier
@@ -69,9 +80,12 @@ Common causes:
 
 To fix:
 - For projects: Use gitlab_list_projects to find correct ID
-- For issues/MRs: Verify the IID is correct (e.g., 123 not #123)""")
+- For issues/MRs: Verify the IID is correct (e.g., 123 not #123)""",
+)
 
-ERROR_RATE_LIMIT = os.getenv("GITLAB_ERROR_RATE_LIMIT", """Rate limit exceeded.
+ERROR_RATE_LIMIT = os.getenv(
+    "GITLAB_ERROR_RATE_LIMIT",
+    """Rate limit exceeded.
 
 GitLab API limits:
 - Authenticated: 600 requests/minute
@@ -81,9 +95,12 @@ To resolve:
 1. Wait a few minutes before retrying
 2. Reduce request frequency
 3. Use pagination for large datasets
-4. Check rate limit headers in response""")
+4. Check rate limit headers in response""",
+)
 
-ERROR_GENERIC = os.getenv("GITLAB_ERROR_GENERIC", """An unexpected error occurred.
+ERROR_GENERIC = os.getenv(
+    "GITLAB_ERROR_GENERIC",
+    """An unexpected error occurred.
 
 To troubleshoot:
 1. Check your internet connection
@@ -91,9 +108,12 @@ To troubleshoot:
 3. Review the error details above
 4. Try the operation again
 
-If persists: Check logs or report issue""")
+If persists: Check logs or report issue""",
+)
 
-ERROR_NO_PROJECT = os.getenv("GITLAB_ERROR_NO_PROJECT", """No GitLab project detected or specified.
+ERROR_NO_PROJECT = os.getenv(
+    "GITLAB_ERROR_NO_PROJECT",
+    """No GitLab project detected or specified.
 
 To fix this error:
 1. Run from within a git repository with GitLab remote:
@@ -111,9 +131,12 @@ To fix this error:
 
 Example fix:
 - cd /path/to/your/gitlab/repo
-- OR add: project_id='mygroup/myproject'""")
+- OR add: project_id='mygroup/myproject'""",
+)
 
-ERROR_INVALID_INPUT = os.getenv("GITLAB_ERROR_INVALID_INPUT", """Invalid input provided.
+ERROR_INVALID_INPUT = os.getenv(
+    "GITLAB_ERROR_INVALID_INPUT",
+    """Invalid input provided.
 
 Common issues:
 1. Wrong parameter type (e.g., string instead of integer)
@@ -124,10 +147,13 @@ To fix:
 - Check parameter descriptions
 - Verify data types match requirements
 - Use examples from documentation
-- For IIDs: Use number only (123, not #123 or !123)""")
+- For IIDs: Use number only (123, not #123 or !123)""",
+)
 
 # Additional error messages
-ERROR_INVALID_REF = os.getenv("GITLAB_ERROR_INVALID_REF", """Invalid git reference specified.
+ERROR_INVALID_REF = os.getenv(
+    "GITLAB_ERROR_INVALID_REF",
+    """Invalid git reference specified.
 
 Valid references include:
 - Branch names: 'main', 'develop', 'feature/xyz'
@@ -137,9 +163,12 @@ Valid references include:
 To check available refs:
 - Branches: Use gitlab_list_branches
 - Tags: Use gitlab_list_tags
-- Commits: Use gitlab_list_commits""")
+- Commits: Use gitlab_list_commits""",
+)
 
-ERROR_PERMISSION_DENIED = os.getenv("GITLAB_ERROR_PERMISSION_DENIED", """Permission denied for this operation.
+ERROR_PERMISSION_DENIED = os.getenv(
+    "GITLAB_ERROR_PERMISSION_DENIED",
+    """Permission denied for this operation.
 
 Possible causes:
 1. Insufficient access level in project
@@ -150,9 +179,12 @@ To resolve:
 - Check your project role (need Developer/Maintainer)
 - Verify branch protection settings
 - Ensure MR approvals are met
-- Contact project owner for access""")
+- Contact project owner for access""",
+)
 
-ERROR_MERGE_CONFLICT = os.getenv("GITLAB_ERROR_MERGE_CONFLICT", """Cannot merge due to conflicts.
+ERROR_MERGE_CONFLICT = os.getenv(
+    "GITLAB_ERROR_MERGE_CONFLICT",
+    """Cannot merge due to conflicts.
 
 To resolve:
 1. Use gitlab_rebase_merge_request to rebase
@@ -162,16 +194,20 @@ To resolve:
    - Fix conflicts
    - git push --force-with-lease
 
-3. Then retry the merge operation""")
+3. Then retry the merge operation""",
+)
 
-ERROR_PIPELINE_REQUIRED = os.getenv("GITLAB_ERROR_PIPELINE_REQUIRED", """Pipeline must pass before merging.
+ERROR_PIPELINE_REQUIRED = os.getenv(
+    "GITLAB_ERROR_PIPELINE_REQUIRED",
+    """Pipeline must pass before merging.
 
 Current pipeline status prevents merge.
 Options:
 1. Wait for pipeline to complete
 2. Fix failing pipeline jobs
 3. Use merge_when_pipeline_succeeds=true
-4. Check project settings for pipeline requirements""")
+4. Check project settings for pipeline requirements""",
+)
 
 # Tool names (for consistency)
 TOOL_LIST_PROJECTS = "gitlab_list_projects"

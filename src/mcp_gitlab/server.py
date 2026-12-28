@@ -4,12 +4,11 @@ import json
 import logging
 import os
 import sys
-from typing import List
 
 try:
-    from mcp.server import Server
     import mcp.server.stdio
     import mcp.types as types
+    from mcp.server import Server
 except ImportError as e:
     print(f"Error importing MCP: {e}", file=sys.stderr)
     raise ImportError(f"Failed to import MCP SDK. Make sure 'mcp' is installed: {e}")
@@ -29,8 +28,8 @@ from mcp_gitlab.constants import (
     ERROR_AUTH_FAILED,
     ERROR_GENERIC,
     ERROR_INVALID_INPUT,
-    ERROR_NOT_FOUND,
     ERROR_NO_TOKEN,
+    ERROR_NOT_FOUND,
     ERROR_RATE_LIMIT,
     JSON_LOGGING,
     LOG_FORMAT,
@@ -49,23 +48,19 @@ load_dotenv()
 if JSON_LOGGING:
     # Use python-json-logger for structured logging
     from pythonjsonlogger import jsonlogger
-    
+
     handler = logging.StreamHandler()
     formatter = jsonlogger.JsonFormatter(
-        fmt='%(timestamp)s %(level)s %(name)s %(message)s',
-        rename_fields={'timestamp': 'asctime', 'level': 'levelname'}
+        fmt="%(timestamp)s %(level)s %(name)s %(message)s", rename_fields={"timestamp": "asctime", "level": "levelname"}
     )
     handler.setFormatter(formatter)
-    
+
     # Configure root logger
     logging.root.handlers = [handler]
     logging.root.setLevel(getattr(logging, LOG_LEVEL.upper()))
 else:
     # Use traditional logging format
-    logging.basicConfig(
-        level=getattr(logging, LOG_LEVEL.upper()),
-        format=LOG_FORMAT
-    )
+    logging.basicConfig(level=getattr(logging, LOG_LEVEL.upper()), format=LOG_FORMAT)
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +72,7 @@ def get_gitlab_client() -> GitLabClient:
     config = GitLabConfig(
         url=os.getenv("GITLAB_URL", DEFAULT_GITLAB_URL),
         private_token=os.getenv("GITLAB_PRIVATE_TOKEN"),
-        oauth_token=os.getenv("GITLAB_OAUTH_TOKEN")
+        oauth_token=os.getenv("GITLAB_OAUTH_TOKEN"),
     )
     return client_manager.get_client(config)
 
@@ -85,39 +80,34 @@ def get_gitlab_client() -> GitLabClient:
 _TOOLS = {tool.name: tool for tool in TOOLS}
 
 
-async def handle_list_tools() -> List[types.Tool]:
+async def handle_list_tools() -> list[types.Tool]:
     return list(_TOOLS.values())
 
 
-async def handle_call_tool(
-    name: str, arguments: dict | None
-) -> List[types.ContentBlock]:
+async def handle_call_tool(name: str, arguments: dict | None) -> list[types.ContentBlock]:
     """Handle tool execution with comprehensive error handling"""
     try:
         client = get_gitlab_client()
-        
+
         # Check if tool exists
         handler = TOOL_HANDLERS.get(name)
         if not handler:
             raise ValueError(f"Unknown tool: {name}")
-        
+
         # Execute the handler
         result = handler(client, arguments)
-        
+
         # Truncate response if too large
         result = truncate_response(result, MAX_RESPONSE_SIZE)
-        
-        return [types.TextContent(
-            type="text",
-            text=json.dumps(result, indent=2)
-        )]
-        
+
+        return [types.TextContent(type="text", text=json.dumps(result, indent=2))]
+
     except gitlab.exceptions.GitlabAuthenticationError as e:
         logger.error(f"Authentication failed: {e}")
         error_response = sanitize_error(e, ERROR_AUTH_FAILED)
         return [types.TextContent(type="text", text=json.dumps(error_response, indent=2))]
     except gitlab.exceptions.GitlabGetError as e:
-        response_code = getattr(e, 'response_code', None)
+        response_code = getattr(e, "response_code", None)
         if response_code == 404:
             logger.warning(f"Resource not found: {e}")
             error_response = sanitize_error(e, ERROR_NOT_FOUND)
@@ -170,10 +160,10 @@ async def main():
     """Run the robust MCP GitLab server"""
     try:
         logger.info("Starting robust MCP GitLab server...")
-        
+
         if not (os.getenv("GITLAB_PRIVATE_TOKEN") or os.getenv("GITLAB_OAUTH_TOKEN")):
             logger.warning(ERROR_NO_TOKEN)
-        
+
         async with mcp.server.stdio.stdio_server() as (read_stream, write_stream):
             logger.info("Server streams initialized")
             await server.run(
@@ -184,12 +174,14 @@ async def main():
     except Exception as e:
         logger.error(f"Server error: {e}")
         import traceback
+
         logger.error(traceback.format_exc())
         raise
 
 
 if __name__ == "__main__":
     import asyncio
+
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
