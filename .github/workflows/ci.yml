@@ -110,10 +110,10 @@ jobs:
         if: always()
         run: |
           uv export --locked --all-extras --no-emit-project -o "$RUNNER_TEMP/requirements.txt" > /dev/null
-          uvx --python "${{ env.PYTHON_VERSION }}" pip-audit==2.10.1 --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+          uvx --no-build --python "${{ env.PYTHON_VERSION }}" pip-audit==2.10.1 --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
       - name: Run Bandit security linter
         if: always()
-        run: uvx --python "${{ env.PYTHON_VERSION }}" bandit==1.9.4 -r src/ -f json -o bandit-report.json
+        run: uvx --no-build --python "${{ env.PYTHON_VERSION }}" bandit==1.9.4 -r src/ -f json -o bandit-report.json
       - name: Upload security reports
         uses: actions/upload-artifact@v7
         if: always() && hashFiles('bandit-report.json') != ''

@@ -87,6 +87,10 @@ from .constants import (
     TOOL_UPDATE_SNIPPET,
 )
 
+_USERNAME_DESCRIPTION = "Username string"
+_PROJECT_SCOPE_DESCRIPTION = "Optional project scope filter"
+_SORT_DESCRIPTION = "Sort order"
+
 TOOLS: list[types.Tool] = [
     # Project Management
     types.Tool(
@@ -1092,7 +1096,7 @@ TOOLS: list[types.Tool] = [
             "type": "object",
             "properties": {
                 "user_id": {"type": "string", "description": "Numeric user ID"},
-                "username": {"type": "string", "description": "Username string"},
+                "username": {"type": "string", "description": _USERNAME_DESCRIPTION},
             },
         },
     ),
@@ -1108,10 +1112,10 @@ TOOLS: list[types.Tool] = [
             "type": "object",
             "properties": {
                 "user_id": {"type": "string", "description": "Numeric user ID"},
-                "username": {"type": "string", "description": "Username string"},
+                "username": {"type": "string", "description": _USERNAME_DESCRIPTION},
                 "since": {"type": "string", "description": "Start date for analysis (YYYY-MM-DD)"},
                 "until": {"type": "string", "description": "End date for analysis (YYYY-MM-DD)"},
-                "project_id": {"type": "string", "description": "Optional project scope filter"},
+                "project_id": {"type": "string", "description": _PROJECT_SCOPE_DESCRIPTION},
             },
         },
     ),
@@ -1122,7 +1126,7 @@ TOOLS: list[types.Tool] = [
             "type": "object",
             "properties": {
                 "user_id": {"type": "string", "description": "Numeric user ID"},
-                "username": {"type": "string", "description": "Username string"},
+                "username": {"type": "string", "description": _USERNAME_DESCRIPTION},
                 "action": {"type": "string", "description": "Filter by action type"},
                 "target_type": {"type": "string", "description": "Filter by target type"},
                 "after": {"type": "string", "description": "Events after this date (YYYY-MM-DD)"},
@@ -1146,10 +1150,10 @@ TOOLS: list[types.Tool] = [
             "type": "object",
             "properties": {
                 "user_id": {"type": "string", "description": "Numeric user ID"},
-                "username": {"type": "string", "description": "Username string"},
+                "username": {"type": "string", "description": _USERNAME_DESCRIPTION},
                 "sort": {
                     "type": "string",
-                    "description": "Sort order",
+                    "description": _SORT_DESCRIPTION,
                     "enum": ["updated", "created", "priority"],
                     "default": "updated",
                 },
@@ -1171,11 +1175,11 @@ TOOLS: list[types.Tool] = [
             "type": "object",
             "properties": {
                 "user_id": {"type": "string", "description": "Numeric user ID"},
-                "username": {"type": "string", "description": "Username string"},
+                "username": {"type": "string", "description": _USERNAME_DESCRIPTION},
                 "priority": {"type": "string", "description": "Filter by priority", "enum": ["high", "medium", "low"]},
                 "sort": {
                     "type": "string",
-                    "description": "Sort order",
+                    "description": _SORT_DESCRIPTION,
                     "enum": ["urgency", "age", "project"],
                     "default": "urgency",
                 },
@@ -1197,7 +1201,7 @@ TOOLS: list[types.Tool] = [
             "type": "object",
             "properties": {
                 "user_id": {"type": "string", "description": "Numeric user ID"},
-                "username": {"type": "string", "description": "Username string"},
+                "username": {"type": "string", "description": _USERNAME_DESCRIPTION},
                 "severity": {"type": "string", "description": "Filter by severity level"},
                 "sla_status": {
                     "type": "string",
@@ -1206,7 +1210,7 @@ TOOLS: list[types.Tool] = [
                 },
                 "sort": {
                     "type": "string",
-                    "description": "Sort order",
+                    "description": _SORT_DESCRIPTION,
                     "enum": ["priority", "due_date", "updated"],
                     "default": "priority",
                 },
@@ -1228,7 +1232,7 @@ TOOLS: list[types.Tool] = [
             "type": "object",
             "properties": {
                 "user_id": {"type": "string", "description": "Numeric user ID"},
-                "username": {"type": "string", "description": "Username string"},
+                "username": {"type": "string", "description": _USERNAME_DESCRIPTION},
                 "state": {
                     "type": "string",
                     "description": "Filter by state",
@@ -1239,7 +1243,7 @@ TOOLS: list[types.Tool] = [
                 "until": {"type": "string", "description": "Issues created before date (YYYY-MM-DD)"},
                 "sort": {
                     "type": "string",
-                    "description": "Sort order",
+                    "description": _SORT_DESCRIPTION,
                     "enum": ["created", "updated", "closed"],
                     "default": "created",
                 },
@@ -1261,13 +1265,13 @@ TOOLS: list[types.Tool] = [
             "type": "object",
             "properties": {
                 "user_id": {"type": "string", "description": "Numeric user ID"},
-                "username": {"type": "string", "description": "Username string"},
+                "username": {"type": "string", "description": _USERNAME_DESCRIPTION},
                 "since": {"type": "string", "description": "Resolved after date (YYYY-MM-DD)"},
                 "until": {"type": "string", "description": "Resolved before date (YYYY-MM-DD)"},
                 "complexity": {"type": "string", "description": "Filter by resolution complexity"},
                 "sort": {
                     "type": "string",
-                    "description": "Sort order",
+                    "description": _SORT_DESCRIPTION,
                     "enum": ["closed", "complexity", "impact"],
                     "default": "closed",
                 },
@@ -1290,8 +1294,8 @@ TOOLS: list[types.Tool] = [
             "type": "object",
             "properties": {
                 "user_id": {"type": "string", "description": "Numeric user ID"},
-                "username": {"type": "string", "description": "Username string"},
-                "project_id": {"type": "string", "description": "Optional project scope filter"},
+                "username": {"type": "string", "description": _USERNAME_DESCRIPTION},
+                "project_id": {"type": "string", "description": _PROJECT_SCOPE_DESCRIPTION},
                 "branch": {"type": "string", "description": "Filter by specific branch"},
                 "since": {"type": "string", "description": "Commits after date (YYYY-MM-DD)"},
                 "until": {"type": "string", "description": "Commits before date (YYYY-MM-DD)"},
@@ -1313,8 +1317,8 @@ TOOLS: list[types.Tool] = [
         input_schema={
             "type": "object",
             "properties": {
-                "username": {"type": "string", "description": "Username string"},
-                "project_id": {"type": "string", "description": "Optional project scope filter"},
+                "username": {"type": "string", "description": _USERNAME_DESCRIPTION},
+                "project_id": {"type": "string", "description": _PROJECT_SCOPE_DESCRIPTION},
                 "since": {"type": "string", "description": "Commits after date (YYYY-MM-DD)"},
                 "until": {"type": "string", "description": "Commits before date (YYYY-MM-DD)"},
                 "per_page": {
@@ -1335,8 +1339,8 @@ TOOLS: list[types.Tool] = [
         input_schema={
             "type": "object",
             "properties": {
-                "username": {"type": "string", "description": "Username string"},
-                "project_id": {"type": "string", "description": "Optional project scope filter"},
+                "username": {"type": "string", "description": _USERNAME_DESCRIPTION},
+                "project_id": {"type": "string", "description": _PROJECT_SCOPE_DESCRIPTION},
                 "since": {"type": "string", "description": "Commits after date (YYYY-MM-DD)"},
                 "until": {"type": "string", "description": "Commits before date (YYYY-MM-DD)"},
                 "per_page": {
@@ -1356,7 +1360,7 @@ TOOLS: list[types.Tool] = [
         input_schema={
             "type": "object",
             "properties": {
-                "username": {"type": "string", "description": "Username string"},
+                "username": {"type": "string", "description": _USERNAME_DESCRIPTION},
                 "per_page": {
                     "type": "integer",
                     "description": desc.DESC_PER_PAGE,
@@ -1375,8 +1379,8 @@ TOOLS: list[types.Tool] = [
         input_schema={
             "type": "object",
             "properties": {
-                "username": {"type": "string", "description": "Username string"},
-                "project_id": {"type": "string", "description": "Optional project scope filter"},
+                "username": {"type": "string", "description": _USERNAME_DESCRIPTION},
+                "project_id": {"type": "string", "description": _PROJECT_SCOPE_DESCRIPTION},
                 "since": {"type": "string", "description": "Comments after date (YYYY-MM-DD)"},
                 "until": {"type": "string", "description": "Comments before date (YYYY-MM-DD)"},
                 "per_page": {
@@ -1397,8 +1401,8 @@ TOOLS: list[types.Tool] = [
         input_schema={
             "type": "object",
             "properties": {
-                "username": {"type": "string", "description": "Username string"},
-                "project_id": {"type": "string", "description": "Optional project scope filter"},
+                "username": {"type": "string", "description": _USERNAME_DESCRIPTION},
+                "project_id": {"type": "string", "description": _PROJECT_SCOPE_DESCRIPTION},
                 "since": {"type": "string", "description": "Comments after date (YYYY-MM-DD)"},
                 "until": {"type": "string", "description": "Comments before date (YYYY-MM-DD)"},
                 "per_page": {
@@ -1419,8 +1423,8 @@ TOOLS: list[types.Tool] = [
         input_schema={
             "type": "object",
             "properties": {
-                "username": {"type": "string", "description": "Username string"},
-                "project_id": {"type": "string", "description": "Optional project scope filter"},
+                "username": {"type": "string", "description": _USERNAME_DESCRIPTION},
+                "project_id": {"type": "string", "description": _PROJECT_SCOPE_DESCRIPTION},
                 "thread_status": {
                     "type": "string",
                     "description": "Filter by thread status",
@@ -1444,8 +1448,8 @@ TOOLS: list[types.Tool] = [
         input_schema={
             "type": "object",
             "properties": {
-                "username": {"type": "string", "description": "Username string"},
-                "project_id": {"type": "string", "description": "Optional project scope filter"},
+                "username": {"type": "string", "description": _USERNAME_DESCRIPTION},
+                "project_id": {"type": "string", "description": _PROJECT_SCOPE_DESCRIPTION},
                 "since": {"type": "string", "description": "Threads resolved after date (YYYY-MM-DD)"},
                 "until": {"type": "string", "description": "Threads resolved before date (YYYY-MM-DD)"},
                 "per_page": {

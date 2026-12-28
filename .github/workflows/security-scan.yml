@@ -22,7 +22,7 @@ jobs:
       - name: Export the complete hash-locked dependencies
         run: uv export --locked --all-extras --no-emit-project -o "$RUNNER_TEMP/requirements.txt" > /dev/null
       - name: Check Python 3.14 dependencies against PyPI
-        run: uvx --python 3.14 pip-audit==2.10.1 --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+        run: uvx --no-build --python 3.14 pip-audit==2.10.1 --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
 
   osv:
     name: OSV lock audit
@@ -61,7 +61,7 @@ jobs:
       - name: Run Safety CLI in an isolated environment
         env:
           SAFETY_API_KEY: ${{ secrets.SAFETY_API_KEY }}
-        run: uvx --python 3.12 safety==3.8.1 scan --output json > safety-report.json
+        run: uvx --no-build --python 3.12 safety==3.8.1 scan --output json > safety-report.json
       - name: Upload Safety report
         uses: actions/upload-artifact@v7
         if: always() && hashFiles('safety-report.json') != ''
