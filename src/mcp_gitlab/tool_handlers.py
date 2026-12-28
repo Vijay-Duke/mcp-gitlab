@@ -63,11 +63,11 @@ def require_argument(arguments: Optional[Dict[str, Any]], key: str, error_msg: O
 def get_project_id_or_detect(client: GitLabClient, arguments: Optional[Dict[str, Any]]) -> Optional[str]:
     """Get project_id from arguments or detect from git repository"""
     if arguments and arguments.get("project_id"):
-        return arguments["project_id"]
+        return str(arguments["project_id"])
     
     detected = client.get_project_from_git(".")
-    if detected:
-        return detected["id"]
+    if detected and detected.get("id"):
+        return str(detected["id"])
     
     return None
 
@@ -320,9 +320,14 @@ def handle_merge_merge_request(client: GitLabClient, arguments: Optional[Dict[st
     squash_commit_message = get_argument(arguments, "squash_commit_message")
     squash = get_argument(arguments, "squash")
     
-    return client.merge_merge_request(project_id, mr_iid, merge_when_pipeline_succeeds,
-                                    should_remove_source_branch, merge_commit_message,
-                                    squash_commit_message, squash)
+    return client.merge_merge_request(
+        project_id, mr_iid,
+        merge_when_pipeline_succeeds=merge_when_pipeline_succeeds,
+        should_remove_source_branch=should_remove_source_branch,
+        merge_commit_message=merge_commit_message,
+        squash_commit_message=squash_commit_message,
+        squash=squash,
+    )
 
 
 # Comment handlers
@@ -395,7 +400,7 @@ def handle_compare_refs(client: GitLabClient, arguments: Optional[Dict[str, Any]
 
 
 # Release and member handlers
-def handle_list_releases(client: GitLabClient, arguments: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+def handle_list_releases(client: GitLabClient, arguments: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Handle listing project releases"""
     project_id = require_project_id(client, arguments)
     order_by = get_argument(arguments, "order_by", "released_at")
@@ -1063,11 +1068,6 @@ TOOL_HANDLERS = {
     TOOL_SMART_DIFF: handle_smart_diff,
     TOOL_SAFE_PREVIEW_COMMIT: handle_safe_preview_commit,
     TOOL_BATCH_OPERATIONS: handle_batch_operations,
-    
-    # Job and Artifact handlers
-    TOOL_LIST_PIPELINE_JOBS: handle_list_pipeline_jobs,
-    TOOL_DOWNLOAD_JOB_ARTIFACT: handle_download_job_artifact,
-    TOOL_LIST_PROJECT_JOBS: handle_list_project_jobs,
     
     # User & Profile handlers
     TOOL_SEARCH_USER: handle_search_user,

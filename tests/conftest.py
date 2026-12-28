@@ -5,9 +5,6 @@ import os
 import tempfile
 from unittest.mock import Mock, patch
 
-# Import stub modules for optional third-party dependencies
-from . import test_stubs  # noqa: F401
-
 # Test constants
 TEST_USER_NAME = "Test User"
 TEST_USERNAME = "testuser"

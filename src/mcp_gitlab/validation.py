@@ -2,19 +2,19 @@
 
 import functools
 import logging
-from typing import Any, Callable, Dict, Optional, TypeVar, Union
+from typing import Any, Awaitable, Callable, Dict, Optional
 
 from mcp import types
 
 logger = logging.getLogger(__name__)
 
-T = TypeVar('T', bound=Callable[..., Any])
+Handler = Callable[[types.CallToolRequest], Awaitable[types.CallToolResult]]
 
 
 def validate_tool_args(
     required_args: Optional[Dict[str, type]] = None,
     optional_args: Optional[Dict[str, type]] = None,
-) -> Callable[[T], T]:
+) -> Callable[[Handler], Handler]:
     """
     Decorator to validate tool arguments at runtime.
     
@@ -28,7 +28,7 @@ def validate_tool_args(
     required_args = required_args or {}
     optional_args = optional_args or {}
     
-    def decorator(func: T) -> T:
+    def decorator(func: Handler) -> Handler:
         @functools.wraps(func)
         async def wrapper(request: types.CallToolRequest) -> types.CallToolResult:
             arguments = request.params.arguments or {}
@@ -91,8 +91,10 @@ def validate_tool_args(
     return decorator
 
 
-def validate_gitlab_id(value: Union[str, int]) -> bool:
+def validate_gitlab_id(value: object) -> bool:
     """Validate GitLab project/user/group ID."""
+    if isinstance(value, bool):
+        return False
     if isinstance(value, int):
         return value > 0
     if isinstance(value, str):

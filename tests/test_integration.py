@@ -21,7 +21,7 @@ class TestGitLabIntegration:
     def client(self):
         """Create real GitLab client for integration tests"""
         config = GitLabConfig(
-            url=os.getenv("GITLAB_URL", "https://gitlab.com"),
+            url=os.getenv("GITLAB_URL") or "https://gitlab.com",
             private_token=os.getenv("GITLAB_PRIVATE_TOKEN")
         )
         return GitLabClient(config)
@@ -30,13 +30,13 @@ class TestGitLabIntegration:
         """Test getting current user's projects"""
         result = client.get_projects(owned=True, per_page=5, page=1)
         
-        assert "data" in result
+        assert "projects" in result
         assert "pagination" in result
-        assert isinstance(result["data"], list)
+        assert isinstance(result["projects"], list)
         
         # If user has projects, verify structure
-        if result["data"]:
-            project = result["data"][0]
+        if result["projects"]:
+            project = result["projects"][0]
             assert "id" in project
             assert "name" in project
             assert "path_with_namespace" in project
@@ -46,9 +46,9 @@ class TestGitLabIntegration:
         # Search for a common term
         result = client.search_projects("gitlab", per_page=5, page=1)
         
-        assert "data" in result
-        assert isinstance(result["data"], list)
-        assert len(result["data"]) <= 5  # Respect page size
+        assert "projects" in result
+        assert isinstance(result["projects"], list)
+        assert len(result["projects"]) <= 5  # Respect page size
     
     def test_project_detection_in_git_repo(self, client):
         """Test project detection in actual git repository"""
@@ -77,13 +77,13 @@ class TestGitLabIntegration:
         
         # Test getting issues
         issues = client.get_issues(project_id, state="all", per_page=5, page=1)
-        assert "data" in issues
-        assert isinstance(issues["data"], list)
+        assert "issues" in issues
+        assert isinstance(issues["issues"], list)
         
         # Test getting merge requests
         mrs = client.get_merge_requests(project_id, state="all", per_page=5, page=1)
-        assert "data" in mrs
-        assert isinstance(mrs["data"], list)
+        assert "merge_requests" in mrs
+        assert isinstance(mrs["merge_requests"], list)
         
         # Test getting branches
         branches = client.get_branches(project_id)

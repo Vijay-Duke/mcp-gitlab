@@ -67,7 +67,7 @@ class GitDetector:
     @staticmethod
     def parse_git_config(config_content: str) -> Dict[str, Dict[str, str]]:
         """Parse git config file content into a dictionary"""
-        config = {}
+        config: dict[str, dict[str, str]] = {}
         current_section = None
         
         for line in config_content.split('\n'):
@@ -119,7 +119,7 @@ class GitDetector:
                         remotes[remote_name] = section_data["url"]
             
             return remotes
-        except (IOError, OSError) as e:
+        except OSError as e:
             logger.debug(f"Failed to read git config: {e}")
             return {}
     
@@ -144,7 +144,7 @@ class GitDetector:
             else:
                 # Detached HEAD state - return None or the commit hash
                 return None
-        except (IOError, OSError) as e:
+        except OSError as e:
             logger.debug(f"Failed to read HEAD file: {e}")
             return None
     
@@ -159,16 +159,15 @@ class GitDetector:
         - ssh://git@gitlab.com/group/project.git
         """
         try:
-            # Handle SSH URLs
-            if url.startswith("git@"):
-                # Convert git@host:path to ssh://git@host/path
-                parts = url.split(":", 1)
-                if len(parts) == 2:
-                    host_part = parts[0]
-                    path_part = parts[1]
-                    url = f"ssh://{host_part}/{path_part}"
-            
+            if url.startswith("git@") and ":" in url:
+                url = "ssh://" + url.replace(":", "/", 1)
+
             parsed = urlparse(url)
+            # Never expose embedded credentials or query strings in tool results.
+            netloc = parsed.netloc.rsplit("@", 1)[-1]
+            if parsed.scheme == "ssh" and parsed.username == "git":
+                netloc = "git@" + netloc
+            url = parsed._replace(netloc=netloc, params="", query="", fragment="").geturl()
             
             # Extract host
             host = parsed.hostname or parsed.netloc.split("@")[-1].split(":")[0]
@@ -178,12 +177,8 @@ class GitDetector:
             # Extract path and clean it
             path = parsed.path
             if not path or path == "/":
-                # For SSH URLs like git@host:path
-                if ":" in url and not url.startswith("ssh://"):
-                    path = url.split(":", 1)[1]
-                else:
-                    return None
-            
+                return None
+
             # Remove leading slash and .git suffix
             path = path.strip("/")
             if path.endswith(".git"):
@@ -205,8 +200,8 @@ class GitDetector:
                 "url": url
             }
             
-        except Exception as e:
-            logger.debug(f"Failed to parse GitLab URL '{url}': {e}")
+        except (ValueError, TypeError):
+            logger.debug("Failed to parse GitLab remote URL")
             return None
     
     @classmethod
@@ -239,7 +234,7 @@ class GitDetector:
                 return parsed
         
         # Try other remotes
-        for remote_name, remote_url in remotes.items():
+        for remote_url in remotes.values():
             parsed = cls.parse_gitlab_url(remote_url)
             if parsed:
                 parsed["branch"] = cls.get_current_branch(path)
@@ -264,12 +259,12 @@ class GitDetector:
         
         if gitlab_host:
             # Normalize hosts for comparison
-            url_host = parsed["host"].lower().replace("www.", "")
+            url_host = str(parsed["host"]).lower().removeprefix("www.")
             check_host = (
                 gitlab_host.lower()
-                .replace("www.", "")
-                .replace("https://", "")
-                .replace("http://", "")
+                .removeprefix("https://")
+                .removeprefix("http://")
+                .removeprefix("www.")
                 .split("/")[0]
             )
             return url_host == check_host

@@ -821,69 +821,19 @@ Examples:
 Use case: Prevent huge diffs from overwhelming output"""
 
 # Batch Operations
-DESC_OPERATIONS = """Batch operations list
-Type: array of objects
-Required: Yes
-Structure:
-{
-  "name": "string (operation identifier)",
-  "tool": "string (GitLab tool name)",
-  "arguments": "object (tool-specific arguments)"
-}
+DESC_OPERATIONS = """A list of named read operations, each with a tool and arguments.
+Supported tools are gitlab_get_issue, gitlab_get_merge_request, gitlab_list_issues,
+gitlab_list_merge_requests, gitlab_get_file_content and gitlab_list_commits.
+Each operation inherits the batch project_id unless it specifies its own.
 
-Features:
-- Sequential execution
-- Result referencing: {{operation_name.field}}
-- Automatic rollback on failure
-
-Examples:
+Example:
 [
-  {
-    "name": "create_branch",
-    "tool": "gitlab_create_branch",
-    "arguments": {
-      "branch": "feature/new-feature",
-      "ref": "main"
-    }
-  },
-  {
-    "name": "create_file",
-    "tool": "gitlab_create_commit",
-    "arguments": {
-      "branch": "{{create_branch.name}}",
-      "commit_message": "Add new feature",
-      "actions": [{
-        "action": "create",
-        "file_path": "feature.py",
-        "content": "# New feature"
-      }]
-    }
-  },
-  {
-    "name": "create_mr",
-    "tool": "gitlab_create_merge_request",
-    "arguments": {
-      "source_branch": "{{create_branch.name}}",
-      "target_branch": "main",
-      "title": "Add new feature"
-    }
-  }
-]
+  {"name": "open_issues", "tool": "gitlab_list_issues", "arguments": {"state": "opened"}},
+  {"name": "readme", "tool": "gitlab_get_file_content", "arguments": {"file_path": "README.md"}}
+]"""
 
-Use cases:
-- Complex workflows
-- Dependent operations
-- Atomic multi-step changes"""
-
-DESC_STOP_ON_ERROR = """Error handling strategy
-Type: boolean
-Default: true
-Options:
-  - true: Stop and rollback on first error
-  - false: Continue, collect all errors
-Use cases:
-  - true: Critical operations requiring all-or-nothing
-  - false: Best-effort batch processing"""
+DESC_STOP_ON_ERROR = """Stop after the first failed operation (default true).
+Set to false to run the remaining reads and collect individual errors."""
 
 # ============================================================================
 # TOOL DESCRIPTIONS
@@ -1698,26 +1648,10 @@ Related tools:
 - gitlab_list_repository_tree: Check files exist"""
 
 # Batch Operations
-DESC_BATCH_OPERATIONS = """Execute multiple operations atomically
-Returns: Results of all operations or rollback
-Use when: Complex multi-step workflows
-Feature: Reference previous operation results
-
-Key benefits:
-- All-or-nothing execution
-- Operation chaining
-- Automatic rollback
-- Result references: {{op1.field}}
-
-Example workflow:
-1. Create branch
-2. Add files
-3. Create MR
-All succeed or all rolled back
-
-Related tools:
-- Individual operation tools
-- gitlab_safe_preview_commit: Test first"""
+DESC_BATCH_OPERATIONS = """Execute independent GitLab reads sequentially.
+Returns named results in request order and counts of attempted and successful reads.
+Pass stop_on_error=false to continue after an error.
+Writes and references to earlier results are unsupported."""
 
 
 # ============================================================================

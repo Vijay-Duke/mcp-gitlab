@@ -3,17 +3,8 @@
 MCP GitLab Server Documentation
 ================================
 
-.. toctree::
-   :maxdepth: 2
-   :caption: Contents:
-
-   introduction
-   installation
-   configuration
-   usage
-   api_reference
-   contributing
-   changelog
+.. contents:: On this page
+   :local:
 
 Introduction
 ------------
@@ -49,9 +40,11 @@ Quick Start
    export GITLAB_PRIVATE_TOKEN="your-token-here"
    export GITLAB_URL="https://gitlab.com"
 
-Indices and tables
-==================
+Further reading
+---------------
 
-* :ref:`genindex`
-* :ref:`modindex`
-* :ref:`search`
+* `Installation and configuration <https://github.com/Vijay-Duke/mcp-gitlab#installation>`_
+* `Usage <https://github.com/Vijay-Duke/mcp-gitlab#usage>`_
+* `Tool reference <https://github.com/Vijay-Duke/mcp-gitlab#available-tools>`_
+* `Contributing <https://github.com/Vijay-Duke/mcp-gitlab/blob/main/CONTRIBUTING.md>`_
+* `Changelog <https://github.com/Vijay-Duke/mcp-gitlab/blob/main/CHANGELOG.md>`_

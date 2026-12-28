@@ -392,7 +392,8 @@ class TestMergeRequestHandlers:
         result = handle_merge_merge_request(client, args)
 
         client.merge_merge_request.assert_called_once_with(
-            "123", 5, True, None, "msg", None, True
+            "123", 5, merge_when_pipeline_succeeds=True, should_remove_source_branch=None,
+            merge_commit_message="msg", squash_commit_message=None, squash=True
         )
         assert result == {"iid": 5, "state": "merged"}
 

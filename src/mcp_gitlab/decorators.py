@@ -2,7 +2,7 @@
 
 import functools
 import logging
-from typing import Any, Awaitable, Callable, Dict, Optional, TypeVar
+from typing import Any, Awaitable, Callable, Optional
 
 import gitlab
 from mcp import types
@@ -11,14 +11,14 @@ from .gitlab_client import GitLabClient
 
 logger = logging.getLogger(__name__)
 
-T = TypeVar('T', bound=Callable[..., Awaitable[types.CallToolResult]])
+Handler = Callable[[GitLabClient, types.CallToolRequest], Awaitable[types.CallToolResult]]
 
 
 def gitlab_tool(
     requires_auth: bool = True,
     paginated: bool = False,
     max_per_page: int = 100,
-) -> Callable[[T], T]:
+) -> Callable[[Handler], Handler]:
     """
     Decorator to handle common GitLab tool patterns.
     
@@ -30,7 +30,7 @@ def gitlab_tool(
     Returns:
         Decorated function with common error handling and client setup
     """
-    def decorator(func: T) -> T:
+    def decorator(func: Handler) -> Handler:
         @functools.wraps(func)
         async def wrapper(
             client: GitLabClient,

@@ -1,5 +1,6 @@
 # Documentation dependencies for Read the Docs
-sphinx>=7.0.0
+sphinx>=9.2.0
+docutils>=0.23.1
 sphinx-rtd-theme>=2.0.0
 sphinx-autodoc-typehints>=2.0.0
 sphinx-copybutton>=0.5.2

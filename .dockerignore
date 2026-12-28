@@ -1,5 +1,6 @@
 # Git
 .git/
+.tgrep/
 .gitignore
 .github/
 
@@ -52,6 +53,7 @@ env/
 docs/
 *.md
 !README.md
+!AUTHORS.md
 
 # CI/CD
 .github/
