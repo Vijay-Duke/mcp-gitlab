@@ -7,6 +7,14 @@ from urllib.parse import urlparse
 logger = logging.getLogger(__name__)
 
 
+def _config_section(line: str) -> str | None:
+    match = re.match(r'\[([^\s]+)(?:\s+"([^"]+)")?\]', line)
+    if not match:
+        return None
+    section, name = match.groups()
+    return f"{section}:{name}" if name else section
+
+
 class GitDetector:
     """Detect and parse GitLab project information from git repositories using file-based approach"""
 
@@ -78,11 +86,9 @@ class GitDetector:
                 continue
 
             # Section header [section "name"]
-            section_match = re.match(r'\[([^\s]+)(?:\s+"([^"]+)")?\]', line)
-            if section_match:
-                section_type = section_match.group(1)
-                section_name = section_match.group(2) or ""
-                current_section = f"{section_type}:{section_name}" if section_name else section_type
+            section = _config_section(line)
+            if section:
+                current_section = section
                 config[current_section] = {}
                 continue
 
@@ -174,15 +180,7 @@ class GitDetector:
             if not host:
                 return None
 
-            # Extract path and clean it
-            path = parsed.path
-            if not path or path == "/":
-                return None
-
-            # Remove leading slash and .git suffix
-            path = path.strip("/")
-            if path.endswith(".git"):
-                path = path[:-4]
+            path = parsed.path.strip("/").removesuffix(".git")
 
             # Split into namespace and project
             path_parts = path.split("/")

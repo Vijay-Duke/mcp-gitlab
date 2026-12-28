@@ -3,6 +3,7 @@
 import functools
 import logging
 from collections.abc import Awaitable, Callable
+from itertools import chain
 from typing import Any
 
 from mcp import types
@@ -10,6 +11,21 @@ from mcp import types
 logger = logging.getLogger(__name__)
 
 Handler = Callable[[types.CallToolRequest], Awaitable[types.CallToolResult]]
+
+
+def _argument_error(arguments: dict[str, Any], required: dict[str, type], optional: dict[str, type]) -> str | None:
+    for name, expected in chain(required.items(), optional.items()):
+        if name not in arguments:
+            if name in required:
+                return f"Missing required argument: {name}"
+            continue
+        value = arguments[name]
+        if not isinstance(value, expected):
+            return f"Invalid type for argument '{name}': expected {expected.__name__}, got {type(value).__name__}"
+    unexpected = arguments.keys() - required.keys() - optional.keys()
+    if unexpected:
+        return f"Unexpected arguments: {', '.join(sorted(unexpected))}"
+    return None
 
 
 def validate_tool_args(
@@ -32,49 +48,9 @@ def validate_tool_args(
     def decorator(func: Handler) -> Handler:
         @functools.wraps(func)
         async def wrapper(request: types.CallToolRequest) -> types.CallToolResult:
-            arguments = request.params.arguments or {}
-
-            # Validate required arguments
-            for arg_name, expected_type in required_args.items():
-                if arg_name not in arguments:
-                    return types.CallToolResult(
-                        content=[types.TextContent(type="text", text=f"Missing required argument: {arg_name}")]
-                    )
-
-                value = arguments[arg_name]
-                if not isinstance(value, expected_type):
-                    return types.CallToolResult(
-                        content=[
-                            types.TextContent(
-                                type="text",
-                                text=f"Invalid type for argument '{arg_name}': expected {expected_type.__name__}, got {type(value).__name__}",
-                            )
-                        ]
-                    )
-
-            # Validate optional arguments if present
-            for arg_name, expected_type in optional_args.items():
-                if arg_name in arguments:
-                    value = arguments[arg_name]
-                    if not isinstance(value, expected_type):
-                        return types.CallToolResult(
-                            content=[
-                                types.TextContent(
-                                    type="text",
-                                    text=f"Invalid type for argument '{arg_name}': expected {expected_type.__name__}, got {type(value).__name__}",
-                                )
-                            ]
-                        )
-
-            # Validate no unexpected arguments
-            all_valid_args = set(required_args.keys()) | set(optional_args.keys())
-            unexpected_args = set(arguments.keys()) - all_valid_args
-            if unexpected_args:
-                return types.CallToolResult(
-                    content=[types.TextContent(type="text", text=f"Unexpected arguments: {', '.join(unexpected_args)}")]
-                )
-
-            # All validation passed, call the original function
+            error = _argument_error(request.params.arguments or {}, required_args, optional_args)
+            if error:
+                return types.CallToolResult(content=[types.TextContent(type="text", text=error)])
             return await func(request)
 
         return wrapper

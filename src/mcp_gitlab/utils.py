@@ -34,7 +34,7 @@ R = TypeVar("R")
 def sanitize_error(error: Exception, custom_message: str | None = None) -> dict[str, str]:
     """
     Sanitize error messages for user display.
-    Logs full error details while returning user-friendly messages.
+    Log only the exception class. API errors may contain credentials and response bodies.
 
     Args:
         error: The exception that occurred
@@ -59,12 +59,7 @@ def sanitize_error(error: Exception, custom_message: str | None = None) -> dict[
         error_type = type(error)
         message = error_map.get(error_type, ERROR_GENERIC)
 
-    # Log the full error details for debugging
-    logger.error(f"Error occurred: {type(error).__name__}: {error!s}")
-    if hasattr(error, "__traceback__"):
-        import traceback
-
-        logger.debug(f"Traceback: {traceback.format_tb(error.__traceback__)}")
+    logger.error("GitLab operation failed (%s)", type(error).__name__)
 
     return {"error": message, "type": type(error).__name__}
 
@@ -113,25 +108,44 @@ def retry_on_error(
     def decorator(func: Callable[P, R]) -> Callable[P, R]:
         @wraps(func)
         def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-            attempt = 0
-            current_delay = delay
-            while True:
-                try:
-                    return func(*args, **kwargs)
-                except retry_exceptions as error:
-                    if _is_rate_limit_error(error):
-                        raise
-                    if attempt >= max_retries:
-                        logger.error("All retry attempts failed for %s", func.__name__)
-                        raise
-                    _log_retry_attempt(func.__name__, attempt, max_retries, error, current_delay)
-                    time.sleep(current_delay)
-                    current_delay = min(current_delay * backoff_factor, max_delay)
-                    attempt += 1
+            return _run_with_retries(
+                lambda: func(*args, **kwargs),
+                func.__name__,
+                retry_exceptions,
+                max_retries,
+                delay,
+                backoff_factor,
+                max_delay,
+            )
 
         return wrapper
 
     return decorator
+
+
+def _run_with_retries(
+    request: Callable[[], R],
+    name: str,
+    retry_exceptions: tuple[type[Exception], ...],
+    max_retries: int,
+    delay: float,
+    backoff_factor: float,
+    max_delay: float,
+) -> R:
+    attempt = 0
+    while True:
+        try:
+            return request()
+        except retry_exceptions as error:
+            if _is_rate_limit_error(error):
+                raise
+            if attempt >= max_retries:
+                logger.error("All retry attempts failed for %s", name)
+                raise
+            _log_retry_attempt(name, attempt, max_retries, error, delay)
+            time.sleep(delay)
+            delay = min(delay * backoff_factor, max_delay)
+            attempt += 1
 
 
 def _is_rate_limit_error(exception: Exception) -> bool:
@@ -142,7 +156,7 @@ def _is_rate_limit_error(exception: Exception) -> bool:
 def _log_retry_attempt(func_name: str, attempt: int, max_retries: int, exception: Exception, delay: float) -> None:
     """Log a retry attempt."""
     logger.warning(
-        f"Attempt {attempt + 1}/{max_retries + 1} failed for {func_name}: {exception!s}. "
+        f"Attempt {attempt + 1}/{max_retries + 1} failed for {func_name}: {type(exception).__name__}. "
         f"Retrying in {delay:.1f} seconds..."
     )
 
