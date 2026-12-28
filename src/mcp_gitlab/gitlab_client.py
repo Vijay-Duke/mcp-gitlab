@@ -1,11 +1,10 @@
 """GitLab API operations and result formatting for the MCP tools."""
 
-from __future__ import annotations
-
 import base64
 import logging
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, TypedDict
+from typing import Any, TypedDict
 
 import gitlab
 
@@ -25,9 +24,6 @@ from .constants import (
 )
 from .git_detector import GitDetector
 from .utils import retry_on_error, sanitize_error, timed_cache
-
-if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
 
 logger = logging.getLogger(__name__)
 _VALID_ACTIONS = ["create", "update", "delete", "move", "chmod"]

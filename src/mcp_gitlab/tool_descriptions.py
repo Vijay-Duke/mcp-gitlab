@@ -4,8 +4,6 @@ This module provides standardized descriptions for all GitLab MCP tool parameter
 For GitLab API documentation, see: https://docs.gitlab.com/ee/api/
 """
 
-# Import error messages from constants
-
 # ============================================================================
 # AUTHENTICATION & USER TOOL DESCRIPTIONS
 # ============================================================================

@@ -7,7 +7,7 @@ in the main server module.
 import logging
 from typing import Any
 
-from mcp_gitlab.constants import (  # Get tools; List tools; Search tools; AI and Advanced Tools; Action tools
+from mcp_gitlab.constants import (
     DEFAULT_MAX_BODY_LENGTH,
     DEFAULT_PAGE_SIZE,
     ERROR_NO_PROJECT,
