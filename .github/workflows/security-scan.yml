@@ -50,7 +50,7 @@ jobs:
           echo "snyk=$HAS_SNYK" >> "$GITHUB_OUTPUT"
           {
             echo "Trivy and Grype run on every scan."
-            echo "Additional scanners enabled by credentials: Safety=$HAS_SAFETY, Snyk=$HAS_SNYK."
+            echo "Credentials available for Safety=$HAS_SAFETY and Snyk=$HAS_SNYK."
           } >> "$GITHUB_STEP_SUMMARY"
 
   trivy:
@@ -64,7 +64,7 @@ jobs:
       - name: Install verified Trivy 0.77.0
         working-directory: ${{ runner.temp }}
         run: |
-          curl --fail --silent --show-error --location --retry 3 -o trivy.tar.gz \
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 3 -o trivy.tar.gz \
             https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
           echo 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz' | sha256sum --check -
           tar -xzf trivy.tar.gz trivy
@@ -113,7 +113,7 @@ jobs:
       - name: Install verified Grype 0.124.0
         working-directory: ${{ runner.temp }}
         run: |
-          curl --fail --silent --show-error --location --retry 3 -o grype.tar.gz \
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 3 -o grype.tar.gz \
             https://github.com/anchore/grype/releases/download/v0.124.0/grype_0.124.0_linux_amd64.tar.gz
           echo 'eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe  grype.tar.gz' | sha256sum --check -
           tar -xzf grype.tar.gz grype
