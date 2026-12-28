@@ -2,7 +2,8 @@
 
 import base64
 import logging
-from collections.abc import Callable, Sequence
+from collections import Counter
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any, TypedDict
 
@@ -826,23 +827,16 @@ class GitLabClient:
                     "name": getattr(tag, "name", None),
                     "message": getattr(tag, "message", None),
                     "target": getattr(tag, "target", None),
-                    "commit": {
-                        "id": getattr(tag.commit, "id", None) if hasattr(tag, "commit") else None,
-                        "short_id": getattr(tag.commit, "short_id", None) if hasattr(tag, "commit") else None,
-                        "title": getattr(tag.commit, "title", None) if hasattr(tag, "commit") else None,
-                        "author_name": getattr(tag.commit, "author_name", None) if hasattr(tag, "commit") else None,
-                        "created_at": getattr(tag.commit, "created_at", None) if hasattr(tag, "commit") else None,
-                    },
-                    "release": (
-                        {
-                            "tag_name": getattr(tag.release, "tag_name", None) if hasattr(tag, "release") else None,
-                            "description": (
-                                getattr(tag.release, "description", None) if hasattr(tag, "release") else None
-                            ),
-                        }
-                        if hasattr(tag, "release")
-                        else None
+                    "commit": self._nested_fields(
+                        getattr(tag, "commit", {}),
+                        id=None,
+                        short_id=None,
+                        title=None,
+                        author_name=None,
+                        created_at=None,
                     ),
+                    "release": self._nested_fields(getattr(tag, "release", None), tag_name=None, description=None)
+                    or None,
                     "protected": getattr(tag, "protected", False),
                 }
                 for tag in tags
@@ -1885,6 +1879,34 @@ class GitLabClient:
         except Exception as e:
             return {"error": f"Unexpected error getting smart diff: {e!s}"}
 
+    @staticmethod
+    def _validate_commit_actions(actions: list[dict[str, Any]]) -> str | None:
+        for action in actions:
+            action_type = action.get("action")
+            if action_type not in _VALID_ACTIONS:
+                return f"Invalid action type: {action_type}. Must be one of {_VALID_ACTIONS}"
+            if not isinstance(action.get("file_path"), str) or not action["file_path"]:
+                return "Each action must have a 'file_path'"
+        return None
+
+    @staticmethod
+    def _preview_file_action(project: Any, branch: str, action: dict[str, Any]) -> dict[str, Any]:
+        action_type, path = action["action"], action["file_path"]
+        result = {"action": action_type, "file_path": path, "valid": True, "message": "OK"}
+        if action_type not in ("create", "update", "delete"):
+            return result
+        try:
+            project.files.get(path, ref=branch)
+        except gitlab.exceptions.GitlabGetError as error:
+            if error.response_code != 404:
+                raise
+            if action_type != "create":
+                result.update(valid=False, message=f"File '{path}' does not exist")
+        else:
+            if action_type == "create":
+                result.update(valid=False, message=f"File '{path}' already exists")
+        return result
+
     @retry_on_error()
     def safe_preview_commit(
         self, project_id: str, branch: str, commit_message: str, actions: list[dict[str, Any]]
@@ -1903,62 +1925,27 @@ class GitLabClient:
             Dict containing preview results and validation status
         """
         try:
-            # Validate action types first
-            for action in actions:
-                action_type = action.get("action")
-                if action_type not in _VALID_ACTIONS:
-                    return {
-                        "error": f"Invalid action type: {action_type}. Must be one of {_VALID_ACTIONS}",
-                        "valid": False,
-                    }
-                if not isinstance(action.get("file_path"), str) or not action["file_path"]:
-                    return {"error": "Each action must have a 'file_path'", "valid": False}
-
+            error = self._validate_commit_actions(actions)
+            if error:
+                return {"error": error, "valid": False}
             project = self.gl.projects.get(project_id)
-
-            # Validate branch exists
             try:
                 project.branches.get(branch)
-            except gitlab.exceptions.GitlabGetError:
+            except gitlab.exceptions.GitlabGetError as exc:
+                if exc.response_code != 404:
+                    raise
                 return {"error": f"Branch '{branch}' does not exist"}
-
-            # Validate actions
-            preview_results = []
-            for action in actions:
-                action_type = action.get("action")
-                file_path = action["file_path"]
-
-                result = {"action": action_type, "file_path": file_path, "valid": True, "message": "OK"}
-
-                # Check if file exists for update/delete actions
-                if action_type in ["update", "delete"]:
-                    try:
-                        project.files.get(file_path, ref=branch)
-                    except gitlab.exceptions.GitlabGetError:
-                        result["valid"] = False
-                        result["message"] = f"File '{file_path}' does not exist"
-
-                # Check if file doesn't exist for create actions
-                elif action_type == "create":
-                    try:
-                        project.files.get(file_path, ref=branch)
-                        result["valid"] = False
-                        result["message"] = f"File '{file_path}' already exists"
-                    except gitlab.exceptions.GitlabGetError:
-                        pass  # File doesn't exist, which is expected
-
-                preview_results.append(result)
-
+            preview_results = [self._preview_file_action(project, branch, action) for action in actions]
             return {
                 "branch": branch,
                 "commit_message": commit_message,
                 "preview_results": preview_results,
                 "valid": all(r["valid"] for r in preview_results),
             }
-        except gitlab.exceptions.GitlabGetError as e:
-            return {"error": f"Failed to preview commit: {e!s}"}
-        except Exception as e:
-            return {"error": f"Unexpected error previewing commit: {e!s}"}
+        except gitlab.exceptions.GitlabGetError:
+            return {"error": "Failed to preview commit. Check project and file access.", "valid": False}
+        except Exception:
+            return {"error": "Unexpected error previewing commit.", "valid": False}
 
     @retry_on_error()
     def summarize_pipeline(self, project_id: str, pipeline_id: int, max_length: int = 500) -> dict[str, Any]:
@@ -1997,9 +1984,10 @@ class GitLabClient:
 
             # Count every job before limiting the detailed response.
             total_jobs = len(jobs)
-            passed_jobs = len([j for j in jobs if j.get("status") == "success"])
-            failed_jobs = len([j for j in jobs if j.get("status") == "failed"])
-            running_jobs = len([j for j in jobs if j.get("status") in ["running", "pending"]])
+            statuses = Counter(job["status"] for job in jobs)
+            passed_jobs = statuses["success"]
+            failed_jobs = statuses["failed"]
+            running_jobs = statuses["running"] + statuses["pending"]
 
             return {
                 "pipeline_id": pipeline_id,
@@ -2024,14 +2012,7 @@ class GitLabClient:
                 },
                 "stages": list({j.get("stage") for j in jobs if j.get("stage")}),
                 "jobs": jobs[:20],
-                "user": (
-                    {
-                        "username": getattr(pipeline.user, "username", None) if hasattr(pipeline, "user") else None,
-                        "name": getattr(pipeline.user, "name", None) if hasattr(pipeline, "user") else None,
-                    }
-                    if hasattr(pipeline, "user")
-                    else {}
-                ),
+                "user": self._nested_fields(getattr(pipeline, "user", None), username=None, name=None),
             }
         except gitlab.exceptions.GitlabGetError as e:
             return {"error": f"Failed to get pipeline: {e!s}"}
@@ -2225,36 +2206,9 @@ class GitLabClient:
 
         events = user.events.list(**events_kwargs)
 
-        # Analyze events to build summary
-        commit_count = len([e for e in events if getattr(e, "action_name", "") == "pushed"])
-        issue_created = len(
-            [
-                e
-                for e in events
-                if getattr(e, "action_name", "") == "created" and getattr(e, "target_type", "") == "Issue"
-            ]
-        )
-        issue_closed = len(
-            [
-                e
-                for e in events
-                if getattr(e, "action_name", "") == "closed" and getattr(e, "target_type", "") == "Issue"
-            ]
-        )
-        mr_created = len(
-            [
-                e
-                for e in events
-                if getattr(e, "action_name", "") == "created" and getattr(e, "target_type", "") == "MergeRequest"
-            ]
-        )
-        mr_merged = len(
-            [
-                e
-                for e in events
-                if getattr(e, "action_name", "") == "merged" and getattr(e, "target_type", "") == "MergeRequest"
-            ]
-        )
+        # Count each action and target together so issue and merge-request events stay distinct.
+        counts = Counter((getattr(e, "action_name", ""), getattr(e, "target_type", "")) for e in events)
+        commit_count = sum(count for (action, _), count in counts.items() if action == "pushed")
 
         return {
             "user": user_info,
@@ -2265,12 +2219,12 @@ class GitLabClient:
             "contributions": {
                 "commits": {"count": commit_count},
                 "issues": {
-                    "created": issue_created,
-                    "closed": issue_closed,
+                    "created": counts["created", "Issue"],
+                    "closed": counts["closed", "Issue"],
                 },
                 "merge_requests": {
-                    "created": mr_created,
-                    "merged": mr_merged,
+                    "created": counts["created", "MergeRequest"],
+                    "merged": counts["merged", "MergeRequest"],
                 },
             },
             "activity_summary": {
@@ -2633,6 +2587,47 @@ class GitLabClient:
             },
         }
 
+    def _activity_projects(self, project_id: str | None) -> Sequence[Any]:
+        """Read one project or a bounded set of membership projects."""
+        if project_id:
+            return [self._get_project(project_id)]
+        return self.gl.projects.list(membership=True, get_all=False, per_page=20)
+
+    @staticmethod
+    def _activity_page(manager: Any, **kwargs: Any) -> list[Any]:
+        """Skip inaccessible subresources without concealing unexpected failures."""
+        try:
+            return list(manager.list(get_all=False, **kwargs))
+        except (gitlab.exceptions.GitlabListError, gitlab.exceptions.GitlabGetError) as exc:
+            if exc.response_code not in (403, 404):
+                raise
+            logger.warning("GitLab activity results are partial because a resource was unavailable")
+            return []
+
+    @staticmethod
+    def _activity_commit(manager: Any, commit_id: str) -> Any:
+        try:
+            return manager.get(commit_id)
+        except gitlab.exceptions.GitlabGetError as exc:
+            if exc.response_code not in (403, 404):
+                raise
+            logger.warning("GitLab activity results are partial because a commit was unavailable")
+            return None
+
+    def _user_commit_details(
+        self, username: str, project_id: str | None, since: str | None, until: str | None, per_page: int, **options: Any
+    ) -> Iterator[tuple[Any, Any, Any]]:
+        query = {"author": username, "per_page": min(per_page, MAX_PAGE_SIZE), **options}
+        if since:
+            query["since"] = since
+        if until:
+            query["until"] = until
+        for project in self._activity_projects(project_id):
+            for commit in self._activity_page(project.commits, **query):
+                detail = self._activity_commit(project.commits, commit.id)
+                if detail is not None:
+                    yield project, commit, detail
+
     @retry_on_error()
     def get_user_merge_commits(
         self,
@@ -2644,63 +2639,36 @@ class GitLabClient:
         page: int = 1,
     ) -> dict[str, Any]:
         """Get merge commits authored by a user"""
-        if project_id:
-            projects = [self._get_project(project_id)]
-        else:
-            # Get all accessible projects (limited search)
-            projects = self.gl.projects.list(membership=True, get_all=False, per_page=20)
-
         all_merge_commits = []
-
-        for project in projects:
-            try:
-                # Get commits by user
-                kwargs = {
-                    "author": username,
-                    "get_all": False,
-                    "per_page": min(per_page, MAX_PAGE_SIZE),
-                    "page": page,
-                }
-                if since:
-                    kwargs["since"] = since
-                if until:
-                    kwargs["until"] = until
-
-                response = project.commits.list(**kwargs)
-
-                # Filter for merge commits only
-                for commit in response:
-                    try:
-                        commit_detail = project.commits.get(getattr(commit, "id", None))
-                        parent_ids = getattr(commit_detail, "parent_ids", [])
-
-                        # Only include if it's a merge commit (has multiple parents)
-                        if len(parent_ids) > 1:
-                            commit_data = {
-                                "id": getattr(commit, "id", None),
-                                "short_id": getattr(commit, "short_id", None),
-                                "title": getattr(commit, "title", None),
-                                "message": getattr(commit, "message", None),
-                                "author_name": getattr(commit, "author_name", None),
-                                "author_email": getattr(commit, "author_email", None),
-                                "authored_date": getattr(commit, "authored_date", None),
-                                "committer_name": getattr(commit, "committer_name", None),
-                                "committer_email": getattr(commit, "committer_email", None),
-                                "committed_date": getattr(commit, "committed_date", None),
-                                "created_at": getattr(commit, "created_at", None),
-                                "web_url": getattr(commit, "web_url", None),
-                                "parent_ids": parent_ids,
-                                "parent_count": len(parent_ids),
-                                "project_id": getattr(project, "id", None),
-                                "project_name": getattr(project, "name", None),
-                            }
-                            all_merge_commits.append(commit_data)
-                    except Exception:
-                        # Skip commits we can't access
-                        continue
-            except Exception:
-                # Skip projects we can't access
+        for project, commit, detail in self._user_commit_details(
+            username, project_id, since, until, per_page, page=page
+        ):
+            parent_ids = getattr(detail, "parent_ids", [])
+            if len(parent_ids) < 2:
                 continue
+            all_merge_commits.append(
+                {
+                    **self._nested_fields(
+                        commit,
+                        id=None,
+                        short_id=None,
+                        title=None,
+                        message=None,
+                        author_name=None,
+                        author_email=None,
+                        authored_date=None,
+                        committer_name=None,
+                        committer_email=None,
+                        committed_date=None,
+                        created_at=None,
+                        web_url=None,
+                    ),
+                    "parent_ids": parent_ids,
+                    "parent_count": len(parent_ids),
+                    "project_id": getattr(project, "id", None),
+                    "project_name": getattr(project, "name", None),
+                }
+            )
 
         user_info = self._get_user_info(username)
 
@@ -2726,61 +2694,28 @@ class GitLabClient:
         per_page: int = DEFAULT_PAGE_SIZE,
     ) -> dict[str, Any]:
         """Get a summary of code changes made by a user"""
-        if project_id:
-            projects = [self._get_project(project_id)]
-        else:
-            # Get all accessible projects (limited search)
-            projects = self.gl.projects.list(membership=True, get_all=False, per_page=20)
-
         all_commits = []
         total_additions = 0
         total_deletions = 0
 
-        for project in projects:
-            try:
-                # Get commits by user
-                kwargs = {
-                    "author": username,
-                    "get_all": False,
-                    "per_page": min(per_page, MAX_PAGE_SIZE),
-                    "with_stats": True,
+        for project, commit, detail in self._user_commit_details(
+            username, project_id, since, until, per_page, with_stats=True
+        ):
+            stats = getattr(detail, "stats", {}) or {}
+            additions = stats.get("additions", 0)
+            deletions = stats.get("deletions", 0)
+            total_additions += additions
+            total_deletions += deletions
+            all_commits.append(
+                {
+                    **self._nested_fields(commit, id=None, short_id=None, title=None, authored_date=None),
+                    "additions": additions,
+                    "deletions": deletions,
+                    "total_changes": additions + deletions,
+                    "project_id": getattr(project, "id", None),
+                    "project_name": getattr(project, "name", None),
                 }
-                if since:
-                    kwargs["since"] = since
-                if until:
-                    kwargs["until"] = until
-
-                response = project.commits.list(**kwargs)
-
-                # Process commits from this project
-                for commit in response:
-                    try:
-                        commit_detail = project.commits.get(getattr(commit, "id", None))
-                        stats = getattr(commit_detail, "stats", {})
-                        additions = stats.get("additions", 0)
-                        deletions = stats.get("deletions", 0)
-
-                        total_additions += additions
-                        total_deletions += deletions
-
-                        commit_data = {
-                            "id": getattr(commit, "id", None),
-                            "short_id": getattr(commit, "short_id", None),
-                            "title": getattr(commit, "title", None),
-                            "authored_date": getattr(commit, "authored_date", None),
-                            "additions": additions,
-                            "deletions": deletions,
-                            "total_changes": additions + deletions,
-                            "project_id": getattr(project, "id", None),
-                            "project_name": getattr(project, "name", None),
-                        }
-                        all_commits.append(commit_data)
-                    except Exception:
-                        # Skip commits we can't get details for
-                        continue
-            except Exception:
-                # Skip projects we can't access
-                continue
+            )
 
         user_info = self._get_user_info(username)
         total_commits = len(all_commits)
@@ -2869,7 +2804,118 @@ class GitLabClient:
             },
         }
 
-    # User's Comments & Discussions methods
+    def _activity_items(self, project_id: str | None, *, issues: bool = False) -> Iterator[tuple[Any, dict[str, Any]]]:
+        """Yield each issue or merge request with its project and response metadata."""
+        kind, key = ("Issue", "issue") if issues else ("MergeRequest", "merge_request")
+        for project in self._activity_projects(project_id):
+            manager = project.issues if issues else project.mergerequests
+            for item in self._activity_page(manager, per_page=50):
+                fields = self._nested_fields(item, id=None, iid=None, title=None, web_url=None)
+                if not issues:
+                    fields["state"] = getattr(item, "state", None)
+                yield item, {
+                    "noteable_type": kind,
+                    "noteable_id": fields["iid"],
+                    key: fields,
+                    "project": self._nested_fields(project, id=None, name=None, path_with_namespace=None),
+                }
+
+    @classmethod
+    def _activity_note(cls, note: Any) -> dict[str, Any]:
+        """GitLab embeds dictionaries in discussions but returns SDK objects for standalone notes."""
+        data = cls._nested_fields(
+            note,
+            id=None,
+            author=None,
+            body="",
+            created_at=None,
+            updated_at=None,
+            system=False,
+            resolved=False,
+            resolved_by=None,
+            resolved_at=None,
+        )
+        data["username"] = cls._nested_fields(data.get("author"), username=None).get("username")
+        data["body"] = data.get("body") or ""
+        return data
+
+    @staticmethod
+    def _in_date_range(date: str | None, since: str | None, until: str | None) -> bool:
+        return not date or ((not since or date >= since) and (not until or date <= until))
+
+    @staticmethod
+    def _preview_body(body: str, limit: int) -> str:
+        return body[:limit] + ("..." if len(body) > limit else "")
+
+    @staticmethod
+    def _activity_result(
+        user: dict[str, Any],
+        key: str,
+        items: list[dict[str, Any]],
+        filters: dict[str, Any],
+        per_page: int,
+        page: int,
+        *,
+        date_field: str = "created_at",
+    ) -> dict[str, Any]:
+        """Sort across projects before slicing the requested page."""
+        items.sort(key=lambda item: str(item.get(date_field) or ""), reverse=True)
+        start = (page - 1) * per_page
+        return {"user": user, key: items[start : start + per_page], "total_count": len(items), "filters": filters}
+
+    def _user_comments(
+        self,
+        username: str,
+        project_id: str | None,
+        since: str | None,
+        until: str | None,
+        per_page: int,
+        page: int,
+        *,
+        issues: bool,
+    ) -> dict[str, Any]:
+        user = self._get_user_info(username)
+        comments = []
+        for item, context in self._activity_items(project_id, issues=issues):
+            for raw_note in self._activity_page(item.notes, per_page=50):
+                note = self._activity_note(raw_note)
+                if note["username"] != username or not self._in_date_range(note["created_at"], since, until):
+                    continue
+                comments.append(
+                    {
+                        **context,
+                        "id": note["id"],
+                        "body": self._preview_body(note["body"], 500),
+                        "created_at": note["created_at"],
+                        "updated_at": note["updated_at"],
+                        "system": note["system"],
+                    }
+                )
+        filters = {"project_id": project_id, "since": since, "until": until}
+        return self._activity_result(user, "comments", comments, filters, per_page, page)
+
+    def _discussion_activity(
+        self, project_id: str | None
+    ) -> Iterator[tuple[dict[str, Any], list[dict[str, Any]], bool]]:
+        for mr, context in self._activity_items(project_id):
+            for discussion in self._activity_page(mr.discussions, per_page=50):
+                raw_notes = getattr(discussion, "notes", None)
+                if not raw_notes:
+                    continue
+                notes = [self._activity_note(n) for n in (raw_notes if isinstance(raw_notes, list) else [raw_notes])]
+                resolved = getattr(discussion, "resolved", notes[0]["resolved"])
+                yield {**context, "id": getattr(discussion, "id", None), "notes_count": len(notes)}, notes, resolved
+
+    @classmethod
+    def _resolution_event(cls, note: dict[str, Any]) -> tuple[str | None, str | None]:
+        """Prefer GitLab's resolution metadata, with a fallback for older system notes."""
+        resolver = cls._nested_fields(note["resolved_by"], username=None).get("username")
+        if resolver:
+            return resolver, note["resolved_at"]
+        if note["system"] and "resolved" in note["body"].lower().split():
+            return note["username"], note["created_at"]
+        return None, None
+
     @retry_on_error()
     def get_user_issue_comments(
         self,
@@ -2881,85 +2927,7 @@ class GitLabClient:
         page: int = 1,
     ) -> dict[str, Any]:
         """Get issue comments made by a user"""
-        user_info = self._get_user_info(username)
-
-        if project_id:
-            project = self._get_project(project_id)
-            projects = [project]
-        else:
-            # Get all accessible projects (limited search)
-            projects = self.gl.projects.list(membership=True, get_all=False, per_page=20)
-
-        all_comments = []
-
-        for project in projects:
-            try:
-                # Get issues with notes
-                issues = project.issues.list(get_all=False, per_page=50)
-
-                for issue in issues:
-                    try:
-                        notes = issue.notes.list(get_all=False, per_page=50)
-
-                        for note in notes:
-                            # Check if the note author matches our user
-                            note_author = getattr(note, "author", {})
-                            if isinstance(note_author, dict):
-                                note_username = note_author.get("username", "")
-                            else:
-                                note_username = getattr(note_author, "username", "")
-
-                            if note_username == username:
-                                # Filter by date if specified
-                                note_date = getattr(note, "created_at", None)
-                                if since and note_date and note_date < since:
-                                    continue
-                                if until and note_date and note_date > until:
-                                    continue
-
-                                note_body = getattr(note, "body", "")
-                                comment_data = {
-                                    "id": getattr(note, "id", None),
-                                    "body": note_body[:500] + ("..." if len(note_body) > 500 else ""),
-                                    "created_at": getattr(note, "created_at", None),
-                                    "updated_at": getattr(note, "updated_at", None),
-                                    "system": getattr(note, "system", False),
-                                    "noteable_type": "Issue",
-                                    "noteable_id": getattr(issue, "iid", None),
-                                    "issue": {
-                                        "id": getattr(issue, "id", None),
-                                        "iid": getattr(issue, "iid", None),
-                                        "title": getattr(issue, "title", None),
-                                        "web_url": getattr(issue, "web_url", None),
-                                    },
-                                    "project": {
-                                        "id": getattr(project, "id", None),
-                                        "name": getattr(project, "name", None),
-                                        "path_with_namespace": getattr(project, "path_with_namespace", None),
-                                    },
-                                }
-                                all_comments.append(comment_data)
-                    except Exception:
-                        continue
-            except Exception:
-                continue
-
-        # Sort by creation date and paginate
-        all_comments.sort(key=lambda x: str(x.get("created_at") or ""), reverse=True)
-        start_idx = (page - 1) * per_page
-        end_idx = start_idx + per_page
-        paginated_comments = all_comments[start_idx:end_idx]
-
-        return {
-            "user": user_info,
-            "comments": paginated_comments,
-            "total_count": len(all_comments),
-            "filters": {
-                "project_id": project_id,
-                "since": since,
-                "until": until,
-            },
-        }
+        return self._user_comments(username, project_id, since, until, per_page, page, issues=True)
 
     @retry_on_error()
     def get_user_mr_comments(
@@ -2972,86 +2940,7 @@ class GitLabClient:
         page: int = 1,
     ) -> dict[str, Any]:
         """Get MR comments made by a user"""
-        user_info = self._get_user_info(username)
-
-        if project_id:
-            project = self._get_project(project_id)
-            projects = [project]
-        else:
-            # Get all accessible projects (limited search)
-            projects = self.gl.projects.list(membership=True, get_all=False, per_page=20)
-
-        all_comments = []
-
-        for project in projects:
-            try:
-                # Get merge requests with notes
-                mrs = project.mergerequests.list(get_all=False, per_page=50)
-
-                for mr in mrs:
-                    try:
-                        notes = mr.notes.list(get_all=False, per_page=50)
-
-                        for note in notes:
-                            # Check if the note author matches our user
-                            note_author = getattr(note, "author", {})
-                            if isinstance(note_author, dict):
-                                note_username = note_author.get("username", "")
-                            else:
-                                note_username = getattr(note_author, "username", "")
-
-                            if note_username == username:
-                                # Filter by date if specified
-                                note_date = getattr(note, "created_at", None)
-                                if since and note_date and note_date < since:
-                                    continue
-                                if until and note_date and note_date > until:
-                                    continue
-
-                                note_body = getattr(note, "body", "")
-                                comment_data = {
-                                    "id": getattr(note, "id", None),
-                                    "body": note_body[:500] + ("..." if len(note_body) > 500 else ""),
-                                    "created_at": getattr(note, "created_at", None),
-                                    "updated_at": getattr(note, "updated_at", None),
-                                    "system": getattr(note, "system", False),
-                                    "noteable_type": "MergeRequest",
-                                    "noteable_id": getattr(mr, "iid", None),
-                                    "merge_request": {
-                                        "id": getattr(mr, "id", None),
-                                        "iid": getattr(mr, "iid", None),
-                                        "title": getattr(mr, "title", None),
-                                        "web_url": getattr(mr, "web_url", None),
-                                        "state": getattr(mr, "state", None),
-                                    },
-                                    "project": {
-                                        "id": getattr(project, "id", None),
-                                        "name": getattr(project, "name", None),
-                                        "path_with_namespace": getattr(project, "path_with_namespace", None),
-                                    },
-                                }
-                                all_comments.append(comment_data)
-                    except Exception:
-                        continue
-            except Exception:
-                continue
-
-        # Sort by creation date and paginate
-        all_comments.sort(key=lambda x: str(x.get("created_at") or ""), reverse=True)
-        start_idx = (page - 1) * per_page
-        end_idx = start_idx + per_page
-        paginated_comments = all_comments[start_idx:end_idx]
-
-        return {
-            "user": user_info,
-            "comments": paginated_comments,
-            "total_count": len(all_comments),
-            "filters": {
-                "project_id": project_id,
-                "since": since,
-                "until": until,
-            },
-        }
+        return self._user_comments(username, project_id, since, until, per_page, page, issues=False)
 
     @retry_on_error()
     def get_user_discussion_threads(
@@ -3063,93 +2952,23 @@ class GitLabClient:
         page: int = 1,
     ) -> dict[str, Any]:
         """Get discussion threads started by a user"""
-        user_info = self._get_user_info(username)
-
-        if project_id:
-            project = self._get_project(project_id)
-            projects = [project]
-        else:
-            # Get all accessible projects (limited search)
-            projects = self.gl.projects.list(membership=True, get_all=False, per_page=20)
-
-        all_threads = []
-
-        for project in projects:
-            try:
-                # Get merge requests to check for discussions
-                mrs = project.mergerequests.list(get_all=False, per_page=50)
-
-                for mr in mrs:
-                    try:
-                        discussions = mr.discussions.list(get_all=False, per_page=50)
-
-                        for discussion in discussions:
-                            # Check if discussion was started by our user
-                            notes = getattr(discussion, "notes", [])
-                            if not notes:
-                                continue
-
-                            first_note = notes[0] if isinstance(notes, list) else notes
-                            note_author = getattr(first_note, "author", {})
-
-                            if isinstance(note_author, dict):
-                                note_username = note_author.get("username", "")
-                            else:
-                                note_username = getattr(note_author, "username", "")
-
-                            if note_username == username:
-                                # Filter by thread status if specified
-                                discussion_resolved = getattr(discussion, "resolved", False)
-                                if thread_status == "resolved" and not discussion_resolved:
-                                    continue
-                                if thread_status == "unresolved" and discussion_resolved:
-                                    continue
-
-                                thread_data = {
-                                    "id": getattr(discussion, "id", None),
-                                    "resolved": discussion_resolved,
-                                    "notes_count": len(notes) if isinstance(notes, list) else 1,
-                                    "created_at": getattr(first_note, "created_at", None),
-                                    "first_note": {
-                                        "body": getattr(first_note, "body", "")[:300]
-                                        + ("..." if len(getattr(first_note, "body", "")) > 300 else ""),
-                                    },
-                                    "noteable_type": "MergeRequest",
-                                    "noteable_id": getattr(mr, "iid", None),
-                                    "merge_request": {
-                                        "id": getattr(mr, "id", None),
-                                        "iid": getattr(mr, "iid", None),
-                                        "title": getattr(mr, "title", None),
-                                        "web_url": getattr(mr, "web_url", None),
-                                        "state": getattr(mr, "state", None),
-                                    },
-                                    "project": {
-                                        "id": getattr(project, "id", None),
-                                        "name": getattr(project, "name", None),
-                                        "path_with_namespace": getattr(project, "path_with_namespace", None),
-                                    },
-                                }
-                                all_threads.append(thread_data)
-                    except Exception:
-                        continue
-            except Exception:
+        user = self._get_user_info(username)
+        threads = []
+        expected = {"resolved": True, "unresolved": False}.get(thread_status or "")
+        for context, notes, resolved in self._discussion_activity(project_id):
+            first = notes[0]
+            if first["username"] != username or (expected is not None and resolved != expected):
                 continue
-
-        # Sort by creation date and paginate
-        all_threads.sort(key=lambda x: str(x.get("created_at") or ""), reverse=True)
-        start_idx = (page - 1) * per_page
-        end_idx = start_idx + per_page
-        paginated_threads = all_threads[start_idx:end_idx]
-
-        return {
-            "user": user_info,
-            "discussion_threads": paginated_threads,
-            "total_count": len(all_threads),
-            "filters": {
-                "project_id": project_id,
-                "thread_status": thread_status,
-            },
-        }
+            threads.append(
+                {
+                    **context,
+                    "resolved": resolved,
+                    "created_at": first["created_at"],
+                    "first_note": {"body": self._preview_body(first["body"], 300)},
+                }
+            )
+        filters = {"project_id": project_id, "thread_status": thread_status}
+        return self._activity_result(user, "discussion_threads", threads, filters, per_page, page)
 
     @retry_on_error()
     def get_user_resolved_threads(
@@ -3162,102 +2981,20 @@ class GitLabClient:
         page: int = 1,
     ) -> dict[str, Any]:
         """Get discussion threads resolved by a user"""
-        user_info = self._get_user_info(username)
-
-        if project_id:
-            project = self._get_project(project_id)
-            projects = [project]
-        else:
-            # Get all accessible projects (limited search)
-            projects = self.gl.projects.list(membership=True, get_all=False, per_page=20)
-
-        all_resolved_threads = []
-
-        for project in projects:
-            try:
-                # Get merge requests to check for resolved discussions
-                mrs = project.mergerequests.list(get_all=False, per_page=50)
-
-                for mr in mrs:
-                    try:
-                        discussions = mr.discussions.list(get_all=False, per_page=50)
-
-                        for discussion in discussions:
-                            # Check if discussion is resolved
-                            if not getattr(discussion, "resolved", False):
-                                continue
-
-                            # Get notes to find who resolved it
-                            notes = getattr(discussion, "notes", [])
-                            if not notes:
-                                continue
-
-                            # Look for resolution by checking notes
-                            for note in notes if isinstance(notes, list) else [notes]:
-                                # Check for system notes about resolution
-                                if (
-                                    hasattr(note, "system")
-                                    and note.system
-                                    and hasattr(note, "body")
-                                    and "resolved" in note.body.lower()
-                                ):
-
-                                    note_author = getattr(note, "author", {})
-                                    if isinstance(note_author, dict):
-                                        note_username = note_author.get("username", "")
-                                    else:
-                                        note_username = getattr(note_author, "username", "")
-
-                                    if note_username == username:
-                                        # Filter by date if specified
-                                        if since and hasattr(note, "created_at") and note.created_at < since:
-                                            continue
-                                        if until and hasattr(note, "created_at") and note.created_at > until:
-                                            continue
-
-                                        thread_data = {
-                                            "id": getattr(discussion, "id", None),
-                                            "resolved_at": getattr(note, "created_at", None),
-                                            "resolved_by": note_username,
-                                            "notes_count": len(notes) if isinstance(notes, list) else 1,
-                                            "noteable_type": "MergeRequest",
-                                            "noteable_id": getattr(mr, "iid", None),
-                                            "merge_request": {
-                                                "id": getattr(mr, "id", None),
-                                                "iid": getattr(mr, "iid", None),
-                                                "title": getattr(mr, "title", None),
-                                                "web_url": getattr(mr, "web_url", None),
-                                                "state": getattr(mr, "state", None),
-                                            },
-                                            "project": {
-                                                "id": getattr(project, "id", None),
-                                                "name": getattr(project, "name", None),
-                                                "path_with_namespace": getattr(project, "path_with_namespace", None),
-                                            },
-                                        }
-                                        all_resolved_threads.append(thread_data)
-                                        break  # Only count each discussion once
-                    except Exception:
-                        continue
-            except Exception:
+        user = self._get_user_info(username)
+        threads = []
+        for context, notes, resolved in self._discussion_activity(project_id):
+            if not resolved:
                 continue
-
-        # Sort by resolution date and paginate
-        all_resolved_threads.sort(key=lambda x: str(x.get("resolved_at") or ""), reverse=True)
-        start_idx = (page - 1) * per_page
-        end_idx = start_idx + per_page
-        paginated_threads = all_resolved_threads[start_idx:end_idx]
-
-        return {
-            "user": user_info,
-            "resolved_threads": paginated_threads,
-            "total_count": len(all_resolved_threads),
-            "filters": {
-                "project_id": project_id,
-                "since": since,
-                "until": until,
-            },
-        }
+            for note in notes:
+                resolver, date = self._resolution_event(note)
+                if resolver == username and self._in_date_range(date, since, until):
+                    threads.append({**context, "resolved_at": date, "resolved_by": resolver})
+                    break
+        filters = {"project_id": project_id, "since": since, "until": until}
+        return self._activity_result(
+            user, "resolved_threads", threads, filters, per_page, page, date_field="resolved_at"
+        )
 
     @retry_on_error()
     def get_repository_tree(
@@ -3486,6 +3223,14 @@ class GitLabClient:
 
         return reader(**{"project_id": project_id, **arguments})
 
+    def _batch_read(self, project_id: str, tool: object, arguments: object) -> dict[str, Any]:
+        try:
+            return self._read_operation(project_id, tool, arguments)
+        except (TypeError, ValueError):
+            return {"error": "Invalid arguments for batch operation"}
+        except gitlab.exceptions.GitlabError as error:
+            return sanitize_error(error)
+
     def batch_operations(
         self, project_id: str, operations: Sequence[object], stop_on_error: bool = True
     ) -> dict[str, Any]:
@@ -3496,12 +3241,7 @@ class GitLabClient:
                 tool = operation.get("tool", operation.get("type"))
                 name = operation.get("name", tool)
                 arguments = operation.get("arguments", operation.get("params", {}))
-                try:
-                    result = self._read_operation(project_id, tool, arguments)
-                except (TypeError, ValueError):
-                    result = {"error": "Invalid arguments for batch operation"}
-                except gitlab.exceptions.GitlabError as error:
-                    result = sanitize_error(error)
+                result = self._batch_read(project_id, tool, arguments)
             else:
                 name = tool = None
                 result = {"error": f"Operation at index {index} must be an object"}
