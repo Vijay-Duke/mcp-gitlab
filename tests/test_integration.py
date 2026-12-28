@@ -1,7 +1,7 @@
 """Integration tests for MCP GitLab server
 
-These tests require a GitLab instance and are marked as integration tests.
-They will be skipped in CI unless proper credentials are provided.
+CI runs these tests against a local HTTP fixture, then against a live project
+when test credentials are configured.
 """
 
 import os

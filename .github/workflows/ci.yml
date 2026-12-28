@@ -205,9 +205,16 @@ jobs:
       - name: Install package
         run: uv sync --locked --no-build --extra test --python "${{ env.PYTHON_VERSION }}"
           
-      - name: Run integration tests
+      - name: Exercise the GitLab SDK against a local HTTP fixture
+        run: .venv/bin/python tests/run_local_integration.py
+
+      - name: Run live integration tests when configured
         run: |
-          .venv/bin/python -m pytest tests/test_integration.py -v -m integration
+          if [[ -n "$GITLAB_PRIVATE_TOKEN" ]]; then
+            .venv/bin/python -m pytest tests/test_integration.py -v -m integration
+          else
+            echo "::notice::No live GitLab credentials. Only the local HTTP fixture was exercised."
+          fi
         env:
           GITLAB_PRIVATE_TOKEN: ${{ secrets.GITLAB_TEST_TOKEN }}
           GITLAB_URL: ${{ secrets.GITLAB_TEST_URL }}
