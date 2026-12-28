@@ -5,8 +5,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from mcp_gitlab.gitlab_client import GitLabClient
 from mcp_gitlab import tool_handlers as handlers
+from mcp_gitlab.gitlab_client import GitLabClient
 
 
 @pytest.fixture
@@ -38,9 +38,7 @@ def test_release_page_and_sort(client_and_project):
     assert release["author"]["username"] == "developer"
     assert release["commit"]["short_id"] == "ab"
     assert release["assets"] == {"links": [{"name": "manual"}], "sources": []}
-    project.releases.list.assert_called_once_with(
-        get_all=False, per_page=5, page=2, order_by="released_at", sort="asc"
-    )
+    project.releases.list.assert_called_once_with(get_all=False, per_page=5, page=2, order_by="released_at", sort="asc")
 
 
 def test_discussion_page_keeps_note_data(client_and_project):
@@ -77,9 +75,9 @@ def test_auto_merge_is_not_reported_as_completed(client_and_project):
 def test_pipeline_counts_include_jobs_beyond_detail_limit(client_and_project):
     client, project = client_and_project
     pipeline = project.pipelines.get.return_value
-    pipeline.jobs.list.return_value = [
-        SimpleNamespace(stage="build", status="success") for _ in range(20)
-    ] + [SimpleNamespace(stage="deploy", status="failed")]
+    pipeline.jobs.list.return_value = [SimpleNamespace(stage="build", status="success") for _ in range(20)] + [
+        SimpleNamespace(stage="deploy", status="failed")
+    ]
     result = handlers.handle_summarize_pipeline(client, {"project_id": "42", "pipeline_id": 10, "max_length": 25})
     assert result["jobs_summary"] == {"passed": 20, "failed": 1, "total": 21, "running": 0}
     assert len(result["jobs"]) == 20

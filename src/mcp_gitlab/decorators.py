@@ -2,7 +2,8 @@
 
 import functools
 import logging
-from typing import Any, Awaitable, Callable, Optional
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 import gitlab
 from mcp import types
@@ -21,15 +22,16 @@ def gitlab_tool(
 ) -> Callable[[Handler], Handler]:
     """
     Decorator to handle common GitLab tool patterns.
-    
+
     Args:
         requires_auth: Whether the tool requires GitLab authentication
         paginated: Whether the tool supports pagination
         max_per_page: Maximum items per page for paginated requests
-    
+
     Returns:
         Decorated function with common error handling and client setup
     """
+
     def decorator(func: Handler) -> Handler:
         @functools.wraps(func)
         async def wrapper(
@@ -38,53 +40,45 @@ def gitlab_tool(
         ) -> types.CallToolResult:
             try:
                 arguments = request.params.arguments or {}
-                
+
                 # Check authentication if required
                 if requires_auth and not client.is_authenticated():
                     return types.CallToolResult(
                         content=[
                             types.TextContent(
-                                type="text",
-                                text="GitLab authentication required. Please configure your GitLab token."
+                                type="text", text="GitLab authentication required. Please configure your GitLab token."
                             )
                         ]
                     )
-                
+
                 # Handle pagination parameters if supported
                 if paginated:
-                    page = arguments.get('page', 1)
-                    per_page = arguments.get('per_page', 20)
-                    
+                    page = arguments.get("page", 1)
+                    per_page = arguments.get("per_page", 20)
+
                     if not isinstance(page, int) or page < 1:
                         return types.CallToolResult(
-                            content=[
-                                types.TextContent(
-                                    type="text",
-                                    text="Page must be a positive integer"
-                                )
-                            ]
+                            content=[types.TextContent(type="text", text="Page must be a positive integer")]
                         )
-                    
+
                     if not isinstance(per_page, int) or per_page < 1 or per_page > max_per_page:
                         return types.CallToolResult(
                             content=[
                                 types.TextContent(
-                                    type="text",
-                                    text=f"Per page must be an integer between 1 and {max_per_page}"
+                                    type="text", text=f"Per page must be an integer between 1 and {max_per_page}"
                                 )
                             ]
                         )
-                
+
                 # Call the original function
                 return await func(client, request)
-                
+
             except gitlab.GitlabAuthenticationError:
                 logger.error("GitLab authentication failed")
                 return types.CallToolResult(
                     content=[
                         types.TextContent(
-                            type="text",
-                            text="GitLab authentication failed. Please check your token and permissions."
+                            type="text", text="GitLab authentication failed. Please check your token and permissions."
                         )
                     ]
                 )
@@ -94,8 +88,7 @@ def gitlab_tool(
                     return types.CallToolResult(
                         content=[
                             types.TextContent(
-                                type="text",
-                                text="Resource not found. Please check the ID or path provided."
+                                type="text", text="Resource not found. Please check the ID or path provided."
                             )
                         ]
                     )
@@ -103,49 +96,38 @@ def gitlab_tool(
                     return types.CallToolResult(
                         content=[
                             types.TextContent(
-                                type="text",
-                                text="Access denied. You don't have permission to access this resource."
+                                type="text", text="Access denied. You don't have permission to access this resource."
                             )
                         ]
                     )
                 else:
                     return types.CallToolResult(
-                        content=[
-                            types.TextContent(
-                                type="text",
-                                text=f"GitLab API error: {str(e)}"
-                            )
-                        ]
+                        content=[types.TextContent(type="text", text=f"GitLab API error: {e!s}")]
                     )
             except Exception as e:
                 logger.error(f"Unexpected error in {func.__name__}: {e}")
                 return types.CallToolResult(
-                    content=[
-                        types.TextContent(
-                            type="text",
-                            text=f"An unexpected error occurred: {str(e)}"
-                        )
-                    ]
+                    content=[types.TextContent(type="text", text=f"An unexpected error occurred: {e!s}")]
                 )
-        
+
         return wrapper
-    
+
     return decorator
 
 
 def format_response(
     data: Any,
-    template: Optional[str] = None,
+    template: str | None = None,
     max_length: int = 10000,
 ) -> types.CallToolResult:
     """
     Format response data consistently.
-    
+
     Args:
         data: Data to format
         template: Optional template string for formatting
         max_length: Maximum response length before truncation
-    
+
     Returns:
         Formatted CallToolResult
     """
@@ -172,26 +154,12 @@ def format_response(
             text = "\n".join(lines)
         else:
             text = str(data)
-        
+
         # Truncate if too long
         if len(text) > max_length:
-            text = text[:max_length - 50] + "\n\n[Response truncated due to length]"
-        
-        return types.CallToolResult(
-            content=[
-                types.TextContent(
-                    type="text",
-                    text=text
-                )
-            ]
-        )
+            text = text[: max_length - 50] + "\n\n[Response truncated due to length]"
+
+        return types.CallToolResult(content=[types.TextContent(type="text", text=text)])
     except Exception as e:
         logger.error(f"Error formatting response: {e}")
-        return types.CallToolResult(
-            content=[
-                types.TextContent(
-                    type="text",
-                    text=f"Error formatting response: {str(e)}"
-                )
-            ]
-        )
+        return types.CallToolResult(content=[types.TextContent(type="text", text=f"Error formatting response: {e!s}")])
