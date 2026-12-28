@@ -17,7 +17,7 @@ jobs:
     name: Pip Audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Export the complete hash-locked dependencies
         run: uv export --locked --all-extras --no-emit-project -o "$RUNNER_TEMP/requirements.txt" > /dev/null
@@ -28,7 +28,7 @@ jobs:
     name: OSV lock audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Check all supported platforms against OSV
         run: uv audit --locked
@@ -48,51 +48,106 @@ jobs:
         run: |
           echo "safety=$HAS_SAFETY" >> "$GITHUB_OUTPUT"
           echo "snyk=$HAS_SNYK" >> "$GITHUB_OUTPUT"
-          echo "Optional service credentials available (Safety $HAS_SAFETY, Snyk $HAS_SNYK)" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "Trivy and Grype run on every scan."
+            echo "Credentials available for Safety=$HAS_SAFETY and Snyk=$HAS_SNYK."
+          } >> "$GITHUB_STEP_SUMMARY"
 
-  safety:
-    name: Safety Check
+  trivy:
+    name: Trivy lock scan
     needs: services
-    if: needs.services.outputs.safety == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install verified Trivy 0.77.0
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 3 -o trivy.tar.gz \
+            https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz' | sha256sum --check -
+          tar -xzf trivy.tar.gz trivy
+      - name: Scan the full lock, including development dependencies
+        run: |
+          "$RUNNER_TEMP/trivy" fs --scanners vuln --include-dev-deps --list-all-pkgs \
+            --skip-version-check --no-progress --exit-code 1 --format json \
+            --output "$RUNNER_TEMP/trivy.json" uv.lock
+          python3 .github/scripts/check_scan_coverage.py trivy "$RUNNER_TEMP/trivy.json"
+      - name: Upload Trivy report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-report
+          path: ${{ runner.temp }}/trivy.json
+          if-no-files-found: error
+          retention-days: 7
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - name: Run Safety CLI in an isolated environment
+        if: needs.services.outputs.safety == 'true'
+      - name: Run additional Safety scan
+        if: needs.services.outputs.safety == 'true'
         env:
           SAFETY_API_KEY: ${{ secrets.SAFETY_API_KEY }}
         run: uvx --no-build --python 3.12 safety==3.8.1 scan --output json > safety-report.json
       - name: Upload Safety report
-        uses: actions/upload-artifact@v7
-        if: always() && hashFiles('safety-report.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && needs.services.outputs.safety == 'true' && hashFiles('safety-report.json') != ''
         with:
           name: safety-report
           path: safety-report.json
           retention-days: 7
 
-  snyk:
-    name: Snyk Security Scan
+  grype:
+    name: Grype lock scan
     needs: services
-    if: needs.services.outputs.snyk == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       actions: read
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install verified Grype 0.124.0
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 3 -o grype.tar.gz \
+            https://github.com/anchore/grype/releases/download/v0.124.0/grype_0.124.0_linux_amd64.tar.gz
+          echo 'eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe  grype.tar.gz' | sha256sum --check -
+          tar -xzf grype.tar.gz grype
+      - name: Check the locked CycloneDX inventory for high and critical findings
+        env:
+          GRYPE_CHECK_FOR_APP_UPDATE: 'false'
+        run: |
+          uv export --locked --all-extras --no-emit-project --format cyclonedx1.5 \
+            -o "$RUNNER_TEMP/sbom.json" > /dev/null
+          "$RUNNER_TEMP/grype" "sbom:$RUNNER_TEMP/sbom.json" --fail-on high \
+            -o cyclonedx-json > "$RUNNER_TEMP/grype.json"
+          python3 .github/scripts/check_scan_coverage.py grype "$RUNNER_TEMP/grype.json"
+      - name: Upload Grype report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: grype-report
+          path: ${{ runner.temp }}/grype.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Prepare pinned Snyk inputs
+        if: needs.services.outputs.snyk == 'true'
         run: |
           uv sync --locked --no-build --no-install-project --python 3.14
           uv export --locked --no-emit-project --no-hashes -o requirements.txt > /dev/null
       - uses: snyk/actions/setup@11b673cfb4b0dc0d860a1323caa199d54950dcce
-      - name: Run Snyk
+        if: needs.services.outputs.snyk == 'true'
+      - name: Run additional Snyk scan
+        if: needs.services.outputs.snyk == 'true'
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         run: snyk test --file=requirements.txt --command=.venv/bin/python --severity-threshold=high --sarif-file-output=snyk.sarif
       - name: Upload Snyk results to GitHub Code Scanning
-        uses: github/codeql-action/upload-sarif@v4
-        if: always() && hashFiles('snyk.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: always() && needs.services.outputs.snyk == 'true' && hashFiles('snyk.sarif') != ''
         with:
           sarif_file: snyk.sarif

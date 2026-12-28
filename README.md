@@ -623,7 +623,7 @@ This project uses GitHub Actions for continuous integration and deployment:
 - **CI Pipeline**: Runs on every push and PR
   - Linting (Ruff, Black, isort, MyPy)
   - Testing (pytest with coverage)
-  - Security scanning (Bandit, Safety, pip-audit)
+  - Security scanning (Bandit, pip-audit, OSV, Trivy and Grype)
   - Multi-version Python testing (3.10, 3.11, 3.12, 3.15)
   
 - **Code Quality**: 
@@ -635,6 +635,20 @@ This project uses GitHub Actions for continuous integration and deployment:
   - PyPI package publishing
   - Docker image building and publishing
   - GitHub release creation
+
+### Dependency security
+
+The Security Scan workflow runs on pull requests, pushes to main or develop,
+weekly and on demand. Trivy scans `uv.lock` directly and Grype scans the
+CycloneDX inventory exported by `uv`. Both reports must include every locked
+dependency version across platforms and optional extras. Trivy fails on any
+finding and Grype fails on high or critical findings. Reports are retained for
+seven days. OSV and pip-audit run independently.
+
+The optional Safety and Snyk steps run when GitHub Actions provides
+`SAFETY_API_KEY` or `SNYK_TOKEN`, respectively. The job summary shows which
+services are enabled. Missing credentials leave the four credential-free
+scans active. A configured scanner failure fails the job.
 
 ### Running Tests
 
