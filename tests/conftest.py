@@ -1,9 +1,6 @@
 """Shared test fixtures and configuration."""
 
 import pytest
-import os
-import tempfile
-from unittest.mock import Mock, patch
 
 # Test constants
 TEST_USER_NAME = "Test User"
@@ -45,6 +42,7 @@ def temp_git_repo(tmp_path):
 def mock_gitlab_config():
     """Create a mock GitLab configuration"""
     from mcp_gitlab.gitlab_client import GitLabConfig
+
     return GitLabConfig(
         url="https://gitlab.com",
         private_token="test-token-12345",
@@ -210,6 +208,7 @@ def mock_user_events_data():
 def reset_singletons():
     """Reset singleton instances between tests"""
     from mcp_gitlab.utils import GitLabClientManager
+
     GitLabClientManager._instance = None
     yield
     GitLabClientManager._instance = None
@@ -227,7 +226,6 @@ def mock_env_vars(monkeypatch):
 # ---------------------------------------------------------------------------
 # Asyncio test support
 # ---------------------------------------------------------------------------
-import asyncio
 
 
 def pytest_configure(config):  # pragma: no cover - test harness setup
