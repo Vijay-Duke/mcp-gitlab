@@ -59,6 +59,7 @@ dev = [
     "black>=26.10.1",
     "mypy>=2.3.1",
     "types-jsonschema",
+    "pylint>=3.3",
     "isort>=8.0.1",
     "pre-commit>=4.7.0; python_version >= '3.11'",
 ]

@@ -2,16 +2,16 @@ FROM python:3.14-slim AS base
 
 FROM base AS builder
 WORKDIR /app
-RUN pip install --no-cache-dir uv==0.12.13
+RUN pip install --only-binary :all: --no-cache-dir uv==0.12.13
 ENV UV_PYTHON_DOWNLOADS=never
 
 # Cache runtime dependencies independently of source edits.
 COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --no-cache --no-dev --no-install-project
+RUN uv sync --locked --no-build --no-cache --no-dev --no-install-project
 
 COPY README.md LICENSE AUTHORS.md ./
 COPY src/ ./src/
-RUN uv sync --locked --no-cache --no-dev --no-editable \
+RUN uv sync --locked --no-build --no-cache --no-dev --no-editable \
     && .venv/bin/python -I -c "from mcp_gitlab.__main__ import main"
 
 FROM base AS runtime
