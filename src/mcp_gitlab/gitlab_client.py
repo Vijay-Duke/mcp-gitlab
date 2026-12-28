@@ -27,6 +27,7 @@ from .constants import (
 from .utils import retry_on_error, sanitize_error, timed_cache
 
 logger = logging.getLogger(__name__)
+_INVALID_JSON = "Expected a JSON object from GitLab"
 
 
 @dataclass
@@ -84,6 +85,15 @@ class GitLabClient:
     # ------------------------------------------------------------------
     # Helper conversion utilities
     # ------------------------------------------------------------------
+    @staticmethod
+    def _nested_fields(value: Any, **defaults: Any) -> dict[str, Any]:
+        """Read nested fields embedded as JSON or returned as SDK objects."""
+        if value is None:
+            return {}
+        if isinstance(value, dict):
+            return {key: value.get(key, default) for key, default in defaults.items()}
+        return {key: getattr(value, key, default) for key, default in defaults.items()}
+
     @staticmethod
     def _project_to_dict(project: Any) -> Dict[str, Any]:
         return {
@@ -391,7 +401,7 @@ class GitLabClient:
             mr = project.mergerequests.get(mr_iid)
             changes = mr.changes()
             if not isinstance(changes, dict):
-                return {"error": "Expected a JSON object from GitLab"}
+                return {"error": _INVALID_JSON}
             
             return {
                 "mr_iid": mr_iid,
@@ -863,19 +873,9 @@ class GitLabClient:
                     "description": getattr(release, "description", None),
                     "created_at": getattr(release, "created_at", None),
                     "released_at": getattr(release, "released_at", None),
-                    "author": {
-                        "id": getattr(release.author, "id", None) if hasattr(release, "author") else None,
-                        "username": getattr(release.author, "username", None) if hasattr(release, "author") else None,
-                        "name": getattr(release.author, "name", None) if hasattr(release, "author") else None,
-                    } if hasattr(release, "author") else {},
-                    "commit": {
-                        "id": getattr(release.commit, "id", None) if hasattr(release, "commit") else None,
-                        "short_id": getattr(release.commit, "short_id", None) if hasattr(release, "commit") else None,
-                    } if hasattr(release, "commit") else {},
-                    "assets": {
-                        "sources": getattr(release.assets, "sources", []) if hasattr(release, "assets") else [],
-                        "links": getattr(release.assets, "links", []) if hasattr(release, "assets") else [],
-                    } if hasattr(release, "assets") else {},
+                    "author": self._nested_fields(getattr(release, "author", None), id=None, username=None, name=None),
+                    "commit": self._nested_fields(getattr(release, "commit", None), id=None, short_id=None),
+                    "assets": self._nested_fields(getattr(release, "assets", None), sources=[], links=[]),
                 }
                 for release in releases
             ]
@@ -1744,7 +1744,7 @@ class GitLabClient:
             project = self.gl.projects.get(project_id)
             comparison = project.repository_compare(from_ref, to_ref, straight=straight)
             if not isinstance(comparison, dict):
-                return {"error": "Expected a JSON object from GitLab"}
+                return {"error": _INVALID_JSON}
 
             return {
                 "commits": [
@@ -1784,7 +1784,7 @@ class GitLabClient:
             commit = project.commits.get(commit_sha)
             cherry_picked = commit.cherry_pick(branch)
             if not isinstance(cherry_picked, dict):
-                return {"error": "Expected a JSON object from GitLab"}
+                return {"error": _INVALID_JSON}
 
             return {
                 "id": cherry_picked.get("id"),
@@ -1822,7 +1822,7 @@ class GitLabClient:
             project = self.gl.projects.get(project_id)
             comparison = project.repository_compare(from_ref, to_ref)
             if not isinstance(comparison, dict):
-                return {"error": "Expected a JSON object from GitLab"}
+                return {"error": _INVALID_JSON}
 
             diffs = []
             for diff in comparison.get("diffs", []):
@@ -3336,7 +3336,7 @@ class GitLabClient:
             # Get MR changes
             changes = mr.changes()
             if not isinstance(changes, dict):
-                return {"error": "Expected a JSON object from GitLab"}
+                return {"error": _INVALID_JSON}
             
             # Get discussions
             discussions = mr.discussions.list(get_all=True)

@@ -119,7 +119,7 @@ class GitDetector:
                         remotes[remote_name] = section_data["url"]
             
             return remotes
-        except (IOError, OSError) as e:
+        except OSError as e:
             logger.debug(f"Failed to read git config: {e}")
             return {}
     
@@ -144,7 +144,7 @@ class GitDetector:
             else:
                 # Detached HEAD state - return None or the commit hash
                 return None
-        except (IOError, OSError) as e:
+        except OSError as e:
             logger.debug(f"Failed to read HEAD file: {e}")
             return None
     
@@ -159,15 +159,9 @@ class GitDetector:
         - ssh://git@gitlab.com/group/project.git
         """
         try:
-            # Handle SSH URLs
-            if url.startswith("git@"):
-                # Convert git@host:path to ssh://git@host/path
-                parts = url.split(":", 1)
-                if len(parts) == 2:
-                    host_part = parts[0]
-                    path_part = parts[1]
-                    url = f"ssh://{host_part}/{path_part}"
-            
+            if url.startswith("git@") and ":" in url:
+                url = "ssh://" + url.replace(":", "/", 1)
+
             parsed = urlparse(url)
             # Never expose embedded credentials or query strings in tool results.
             netloc = parsed.netloc.rsplit("@", 1)[-1]
@@ -183,12 +177,8 @@ class GitDetector:
             # Extract path and clean it
             path = parsed.path
             if not path or path == "/":
-                # For SSH URLs like git@host:path
-                if ":" in url and not url.startswith("ssh://"):
-                    path = url.split(":", 1)[1]
-                else:
-                    return None
-            
+                return None
+
             # Remove leading slash and .git suffix
             path = path.strip("/")
             if path.endswith(".git"):

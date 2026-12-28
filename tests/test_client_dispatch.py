@@ -26,9 +26,18 @@ def test_tags_forward_sorting(client_and_project):
 
 def test_release_page_and_sort(client_and_project):
     client, project = client_and_project
-    project.releases.list.return_value = []
+    project.releases.list.return_value = [
+        SimpleNamespace(
+            author={"id": 7, "username": "developer", "name": "Developer"},
+            commit={"id": "abcd", "short_id": "ab"},
+            assets={"links": [{"name": "manual"}]},
+        )
+    ]
     args = {"project_id": "42", "page": 2, "per_page": 5, "sort": "asc"}
-    assert handlers.handle_list_releases(client, args) == []
+    release = handlers.handle_list_releases(client, args)[0]
+    assert release["author"]["username"] == "developer"
+    assert release["commit"]["short_id"] == "ab"
+    assert release["assets"] == {"links": [{"name": "manual"}], "sources": []}
     project.releases.list.assert_called_once_with(
         get_all=False, per_page=5, page=2, order_by="released_at", sort="asc"
     )
