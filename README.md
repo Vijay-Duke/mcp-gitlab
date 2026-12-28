@@ -624,7 +624,7 @@ This project uses GitHub Actions for continuous integration and deployment:
   - Linting (Ruff, Black, isort, MyPy)
   - Testing (pytest with coverage)
   - Security scanning (Bandit, Safety, pip-audit)
-  - Multi-version Python testing (3.10, 3.11, 3.12)
+  - Multi-version Python testing (3.10, 3.11, 3.12, 3.15)
   
 - **Code Quality**: 
   - SonarCloud analysis

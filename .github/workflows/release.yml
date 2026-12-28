@@ -36,21 +36,19 @@ jobs:
           
       - name: Install build dependencies
         run: |
+          uv venv --python "$(command -v python)"
           uv pip install build wheel setuptools twine
-          
-      - name: Get version
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+
+      - name: Set package version
         id: version
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "VERSION=${{ inputs.version }}" >> $GITHUB_OUTPUT
-          else
-            echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
-          fi
-          
-      - name: Update version in pyproject.toml
-        run: |
-          sed -i "s/version = \".*\"/version = \"${{ steps.version.outputs.VERSION }}\"/" pyproject.toml
-          
+          version="${REQUESTED_VERSION:-${GITHUB_REF#refs/tags/v}}"
+          uv version --no-sync -- "$version"
+          echo "VERSION=$(uv version --short)" >> "$GITHUB_OUTPUT"
+
       - name: Build distribution packages
         run: python -m build
         
