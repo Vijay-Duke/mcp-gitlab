@@ -48,13 +48,14 @@ repos:
         args: ["--profile", "black"]
 
   # Type checking with mypy
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v1.14.1
+  - repo: local
     hooks:
       - id: mypy
-        args: [--ignore-missing-imports, --no-strict-optional]
-        additional_dependencies: [types-requests, types-PyYAML]
-        files: ^src/
+        name: mypy
+        entry: uv run --locked --extra dev mypy src/mcp_gitlab
+        language: system
+        pass_filenames: false
+        files: ^(src/|pyproject\.toml$|uv\.lock$)
 
   # Security checks with bandit
   - repo: https://github.com/PyCQA/bandit

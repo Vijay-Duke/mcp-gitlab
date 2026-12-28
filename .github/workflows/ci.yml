@@ -28,29 +28,26 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           
-      - name: Install dependencies
-        run: |
-          uv pip install ruff mypy pylint black isort
-          uv pip install -e .[test]
+      - name: Install locked development dependencies
+        run: uv sync --locked --extra dev --extra test --python "${{ env.PYTHON_VERSION }}"
           
       - name: Run Ruff linter
-        run: ruff check src/ tests/
+        run: .venv/bin/ruff check src/ tests/
         continue-on-error: true
         
       - name: Run Black formatter check
-        run: black --check src/ tests/
+        run: .venv/bin/black --check src/ tests/
         continue-on-error: true
         
       - name: Run isort import checker
-        run: isort --check-only src/ tests/
+        run: .venv/bin/isort --check-only src/ tests/
         continue-on-error: true
         
       - name: Run MyPy type checker
-        run: mypy src/ --ignore-missing-imports
-        continue-on-error: true
+        run: .venv/bin/mypy src/mcp_gitlab
         
       - name: Run Pylint
-        run: pylint src/mcp_gitlab --exit-zero
+        run: uv run --no-sync --with pylint pylint src/mcp_gitlab --exit-zero
 
   test:
     name: Test Python ${{ matrix.python-version }}
@@ -89,6 +86,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: coverage-${{ matrix.python-version }}
+          retention-days: 7
           path: |
             coverage.xml
             htmlcov/
@@ -140,6 +138,7 @@ jobs:
         if: always()
         with:
           name: security-reports
+          retention-days: 7
           path: |
             bandit-report.json
 
@@ -202,6 +201,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: dist-packages
+          retention-days: 7
           path: dist/
 
   integration-test:
@@ -223,13 +223,12 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           
       - name: Install package
-        run: |
-          uv pip install -e .[test]
+        run: uv sync --locked --extra test --python "${{ env.PYTHON_VERSION }}"
           
       - name: Run integration tests
         run: |
-          pytest tests/test_integration.py -v -m integration
+          .venv/bin/python -m pytest tests/test_integration.py -v -m integration
         env:
           GITLAB_PRIVATE_TOKEN: ${{ secrets.GITLAB_TEST_TOKEN }}
           GITLAB_URL: ${{ secrets.GITLAB_TEST_URL }}
-        continue-on-error: true
+          GITLAB_TEST_PROJECT_ID: ${{ secrets.GITLAB_TEST_PROJECT_ID }}

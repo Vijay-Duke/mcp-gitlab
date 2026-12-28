@@ -42,7 +42,7 @@ lint: ## Run linters
 	@echo "$(GREEN)Running isort check...$(NC)"
 	isort --check-only $(SRC_DIR) $(TEST_DIR)
 	@echo "$(GREEN)Running MyPy...$(NC)"
-	mypy $(SRC_DIR) --ignore-missing-imports
+	$(UV) run --locked --extra dev mypy $(SRC_DIR)
 
 format: ## Format code
 	@echo "$(GREEN)Running Black...$(NC)"

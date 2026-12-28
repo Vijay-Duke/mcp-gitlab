@@ -38,7 +38,6 @@ dependencies = [
     "pydantic>=2.13.5",
     "python-dotenv>=1.2.3",
     "python-json-logger>=4.1.0",
-    "tomli>=2.0.0; python_version<'3.11'",
 ]
 
 [project.urls]
@@ -58,7 +57,8 @@ test = [
 dev = [
     "ruff>=0.15.10",
     "black>=26.10.1",
-    "mypy>=1.0.0",
+    "mypy>=2.3.1",
+    "types-jsonschema",
     "isort>=8.0.1",
     "pre-commit>=4.7.0; python_version >= '3.11'",
 ]
@@ -111,6 +111,9 @@ known_first_party = ["mcp_gitlab"]
 skip_gitignore = true
 
 [tool.mypy]
+mypy_path = "src"
+explicit_package_bases = true
+check_untyped_defs = true
 python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
